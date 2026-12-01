@@ -84,6 +84,17 @@ label.lab,.lab{display:block;font-weight:600;font-size:13px;margin-bottom:6px;co
 main{padding:0 0 120px}
 .page{max-width:760px;margin:0 auto;padding:16px 16px 24px;display:flex;flex-direction:column;gap:18px}
 .page.wide{max-width:1120px}
+.phstack{display:flex;flex:none}
+.phstack .ph{width:48px;height:64px;border:2px solid var(--card)}
+.phstack .ph+.ph{margin-left:-22px}
+@media(min-width:1200px){
+  .page.today{max-width:1240px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr);grid-template-areas:"hero homes" "feed homes" "feed tip";align-items:start;column-gap:28px;row-gap:22px}
+  .t-hero{grid-area:hero}.t-feed{grid-area:feed}.t-homes{grid-area:homes}.t-tip{grid-area:tip}
+  .today .strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;padding:0}
+  .today .strip a{width:auto}
+  .today .strip .ph{height:120px}
+}
+@media(min-width:1400px){.page{max-width:880px}.page.wide{max-width:1200px}.page.today{max-width:1320px}}
 .tabs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5;max-width:480px;margin:0 auto;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px}
 .tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:var(--mute);font-size:11.5px;font-weight:600;min-height:52px;justify-content:center;border-radius:999px}
 .tabs a .ic{width:28px;height:24px;display:flex;align-items:center;justify-content:center}
@@ -737,7 +748,7 @@ function feedItems() {
   const now = Date.now(), items = [];
   const live = id => S.homes.find(h => h.id === id);
   const evs = S.events.filter(e => e.t > since && live(e.home)).sort((a, b) => b.t.localeCompare(a.t));
-  const seenHome = new Set();
+  const seenHome = new Set(), added = [];
   for (const e of evs) {
     const h = live(e.home), key = 'ev-' + e.id;
     if (S.dismissed[key]) continue;
@@ -749,7 +760,7 @@ function feedItems() {
     } else if (e.kind === 'closing' && !offMarket(h)) {
       items.push({key, h, tag: 'Closing date', tone: 'amber', title: `${name}: ${h.f.closingDate ? fmtDay(h.f.closingDate) : 'closing date set'}`, body: `Predicted ${fm(pr.low)} to ${fm(pr.high)}. If it goes competitive, plan for up to ${fm(breakdown(h, 'competitive').total)} in cash.`, action: 'Open the home', href: '#home-' + h.id});
     } else if (e.kind === 'added') {
-      items.push({key, h, tag: h.src ? 'New from ' + h.src : 'New home', tone: 'slate', title: `${name} added`, body: h.hrEst ? 'Add its Home Report value to turn the estimate into a real figure. Until then it assumes the asking price.' : `About ${fm(breakdown(h, S.a.plan).total)} in cash at ${planLabel()}.`, action: h.hrEst ? 'Add the value' : 'Open the home', href: h.hrEst ? '#edit-' + h.id : '#home-' + h.id});
+      added.push({key, h});
     } else if (e.kind === 'reduced' || e.kind === 'price') {
       items.push({key, h, tag: 'Price changed', tone: 'amber', title: `${name}: ${e.text.toLowerCase()}`, body: `Desirability now ${pr.score}. Cash needed about ${fm(breakdown(h, S.a.plan).total)}.`, action: 'Open the home', href: '#home-' + h.id});
     } else if (e.kind === 'hr') {
@@ -759,7 +770,17 @@ function feedItems() {
       items.push({key, h, tag: 'Final price', tone: 'green', title: `${name} sold for ${fm(h.sold.price)}`, body: h.sold.hrKnown ? `${fmtPct(p)} of its Home Report value: ${inside ? 'inside' : p > h.sold.hi ? 'above' : 'below'} the predicted ${fmtPct(h.sold.lo)} to ${fmtPct(h.sold.hi)}.` : 'Its Home Report value was never added, so it isn’t counted in your accuracy.', action: 'See History', href: '#history'});
     }
   }
+  if (added.length === 1) {
+    const {key, h} = added[0];
+    items.unshift({key, h, tag: h.src ? 'New from ' + h.src : 'New home', tone: 'slate', title: `${homeName(h)} added`, body: h.hrEst ? 'Add its Home Report value to turn the estimate into a real figure. Until then it assumes the asking price.' : `About ${fm(breakdown(h, S.a.plan).total)} in cash at ${planLabel()}.`, action: h.hrEst ? 'Add the value' : 'Open the home', href: h.hrEst ? '#edit-' + h.id : '#home-' + h.id});
+  } else if (added.length > 1) {
+    const hs = added.map(a => a.h), srcs = [...new Set(hs.map(h => h.src).filter(Boolean))], est = hs.filter(h => h.hrEst).length;
+    const names = hs.map(homeName), shown = names.slice(0, 3).join('; ') + (names.length > 3 ? `; and ${names.length - 3} more` : '');
+    const cash = hs.map(h => breakdown(h, S.a.plan).total).sort((a, b) => a - b);
+    items.unshift({key: 'added-' + added.map(a => a.key).sort().pop(), keys: added.map(a => a.key), h: hs[0], group: hs, tag: srcs.length === 1 ? 'New from ' + srcs[0] : 'New homes', tone: 'slate', title: `${hs.length} new homes added`, body: `${shown}. About ${fm(cash[0])} to ${fm(cash[cash.length - 1])} in cash at ${planLabel().replace('its ', 'their ')}.${est ? ` ${est === hs.length ? 'None has' : est + ' have no'} Home Report value yet, so ${est === hs.length ? 'they assume' : 'those assume'} the asking price.` : ''}`, action: 'See your homes', href: '#homes'});
+  }
   // standing to-dos
+  const needHr = [];
   const snoozed = k => S.dismissed[k] && S.dismissed[k] > new Date().toISOString();
   for (const h of S.homes) {
     if (h.sold) continue;
@@ -770,12 +791,17 @@ function feedItems() {
       if (since2 && dayDiff(since2, today()) >= 56 && !snoozed(k)) items.push({key: k, h, tag: 'Final price', tone: 'green', title: `Has ${homeName(h)}'s final price been published?`, body: `It went under offer ${dayDiff(since2, today())} days ago. Final prices usually appear 2 to 3 months later. Paste its Rightmove or Zoopla sold-price page on Add, or type it in.`, action: 'Record the final price', href: '#home-' + h.id, snooze: 14});
     } else {
       const k1 = 'hr-' + h.id;
-      if (h.hrEst && !items.some(i => i.h === h) && !snoozed(k1)) items.push({key: k1, h, tag: 'To do', tone: 'amber', title: `Add the Home Report value for ${homeName(h)}`, body: 'Until you do, it assumes the asking price, which overstates the cash needed.', action: 'Add the value', href: '#edit-' + h.id, snooze: 3});
+      if (h.hrEst && !items.some(i => i.h === h || i.group?.includes(h)) && !snoozed(k1)) needHr.push(h);
       const k2 = 'cd-' + h.id + '-' + f.closingDate;
       if (f.closingDate && dayDiff(today(), f.closingDate) >= 0 && dayDiff(today(), f.closingDate) <= 7 && !items.some(i => i.h === h) && !snoozed(k2)) items.push({key: k2, h, tag: 'Closing date', tone: 'red', title: `${homeName(h)}: closing date ${dayDiff(today(), f.closingDate) === 0 ? 'today' : fmtDay(f.closingDate)}`, body: `Predicted ${fm(predict(h).low)} to ${fm(predict(h).high)}. Afterwards, tell me whether it sold and for how much.`, action: 'Open the home', href: '#home-' + h.id, snooze: 2});
       const k3 = 'cdpast-' + h.id + '-' + f.closingDate;
       if (f.closingDate && dayDiff(f.closingDate, today()) >= 1 && !snoozed(k3)) items.push({key: k3, h, tag: 'After the closing date', tone: 'slate', title: `How did ${homeName(h)}'s closing date go?`, body: 'If it went under offer, mark it so it leaves your target. If it sold, record the price.', action: 'Update it', href: '#home-' + h.id, snooze: 3});
     }
+  }
+  if (needHr.length === 1) { const h = needHr[0]; items.push({key: 'hr-' + h.id, h, tag: 'To do', tone: 'amber', title: `Add the Home Report value for ${homeName(h)}`, body: 'Until you do, it assumes the asking price, which overstates the cash needed.', action: 'Add the value', href: '#edit-' + h.id, snooze: 3}); }
+  else if (needHr.length > 1 && !snoozed('hr-group')) {
+    const names = needHr.map(homeName), shown = names.slice(0, 3).join('; ') + (names.length > 3 ? `; and ${names.length - 3} more` : '');
+    items.push({key: 'hr-group', h: needHr[0], group: needHr, tag: 'To do', tone: 'amber', title: `${needHr.length} homes need a Home Report value`, body: `${shown}. Until you add them, I assume the asking price, which overstates the cash needed.`, action: 'Start with the first', href: '#edit-' + needHr[0].id, snooze: 3});
   }
   return items;
 }
@@ -797,7 +823,7 @@ function viewToday() {
   const headline = t.rows.length ? (t.lo === t.hi ? `<span class="num">${fm(t.hi)}</span>` : `<span class="num">${fm(t.lo)}</span> <span style="font-size:.5em">to</span> <span class="num">${fm(t.hi)}</span>`) : '£0';
   const savLine = sav && t.rows.length ? `<div class="stack" style="gap:6px;margin-top:4px"><div class="meter" style="background:var(--heroline)"><i style="width:${Math.min(100, sav / t.hi * 100).toFixed(1)}%;background:var(--apricot)"></i></div><span class="sub" style="font-size:15px">You have ${fm(sav)}. ${sav >= t.hi ? 'Enough for any home on your list.' : sav >= t.lo ? `Enough for ${t.rows.filter(r => r.b.total <= sav).length} of ${t.rows.length}. ${fm(t.hi - sav)} more for all of them.` : `${fm(t.lo - sav)} to go for the cheapest, ${fm(t.hi - sav)} for all of them.`}</span></div>` : '';
   const ex = S.homes.some(h => h.ex);
-  return `<div class="page">
+  return `<div class="page today"><div class="t-hero stack" style="gap:14px">
     ${ex ? `<div class="ex"><span>You're looking at example homes so you can see how it works.</span><button class="link" data-act="clear-ex" type="button">Remove examples</button></div>` : ''}
     <section class="slate stack" style="gap:10px" aria-labelledby="tH">
       <h1 id="tH" tabindex="-1" style="font-size:16px;font-weight:600;letter-spacing:0;color:var(--slatemute)">${greet} ${t.rows.length ? (t.rows.length === 1 ? 'To buy the home on your list, aim to save' : 'To buy any home on your list, aim to save') : 'Your cash target will appear here'}</h1>
@@ -809,22 +835,22 @@ function viewToday() {
         <a class="btn ghost" href="#you" data-focus="savings">${sav ? 'Update your savings' : 'Add your savings'}</a>
       </div>
       ${explainOpen ? `<div class="sub" style="font-size:15px;border-top:1px solid var(--heroline);padding-top:10px">For each home still for sale: the sale price at ${planLabel()}, minus a mortgage of ${100 - S.a.dep}% of the lower of that price and the Home Report value, plus LBTT and your other costs (${fm(S.a.sol + S.a.mort + S.a.move)}). The range runs from your cheapest home to your dearest. Change the deposit and plan on You.</div>` : ''}
-    </section>
+    </section></div>
 
-    <section class="stack" aria-labelledby="fH">
+    <section class="stack t-feed" aria-labelledby="fH">
       <div class="row" style="justify-content:space-between"><h2 id="fH">${feed.length ? `${feed.length} ${feed.length === 1 ? 'thing' : 'things'} since you last looked` : 'All caught up'}</h2>${feed.length ? '<button type="button" class="link" data-act="mark-read">Mark all as read</button>' : ''}</div>
       ${feed.length ? `<div class="feed">${feed.map(i => `<article class="card fi">
-        <div class="top">${photo(i.h, '', 64, 64)}<div class="stack" style="gap:3px"><span class="tag" style="color:var(--${i.tone === 'slate' ? 'brandink' : i.tone})">${esc(i.tag)}</span><h3>${esc(i.title)}</h3><p class="note" style="font-size:15px">${esc(i.body)}</p></div></div>
-        <div class="acts"><a class="btn primary" href="${i.href}">${esc(i.action)}</a><button type="button" data-act="later" data-key="${esc(i.key)}" data-snooze="${i.snooze || 0}">Later</button></div>
+        <div class="top">${i.group ? `<div class="phstack">${i.group.slice(0, 3).map(g => photo(g, '', 64, 64)).join('')}</div>` : photo(i.h, '', 64, 64)}<div class="stack" style="gap:3px"><span class="tag" style="color:var(--${i.tone === 'slate' ? 'brandink' : i.tone})">${esc(i.tag)}</span><h3>${esc(i.title)}</h3><p class="note" style="font-size:15px">${esc(i.body)}</p></div></div>
+        <div class="acts"><a class="btn primary" href="${i.href}">${esc(i.action)}</a><button type="button" data-act="later" data-key="${esc((i.keys || [i.key]).join(' '))}" data-snooze="${i.snooze || 0}">Later</button></div>
       </article>`).join('')}</div>` : `<div class="card"><p>Nothing new. Re-paste your Rightmove or Zoopla saved properties on <a href="#add">Add</a> and I'll pick up any changes.</p></div>`}
     </section>
 
-    <section class="stack" aria-labelledby="hH">
+    <section class="stack t-homes" aria-labelledby="hH">
       <div class="row" style="justify-content:space-between"><h2 id="hH">Your homes</h2><a href="#homes" style="font-weight:600">See all ${S.homes.length}</a></div>
       ${t.rows.length ? `<div class="strip">${t.rows.map(({h, b}) => `<a href="#home-${esc(h.id)}">${photo(h, '', 168, 92)}<div style="padding:10px" class="stack"><span style="font-weight:700;line-height:1.2">${esc(homeName(h))}</span><span class="note">${esc(stageLine(h))}${h.hrEst ? ' · estimate' : ''}</span><span class="fig num" style="font-size:19px;margin-top:2px">${fm(b.total)}</span><span class="note" style="font-size:13px">cash needed</span></div></a>`).join('')}</div>` : `<a class="btn primary" href="#add">Add your first home</a>`}
     </section>
 
-    <div class="tip"><strong>Tip:</strong> ${esc(tipFor())}</div>
+    <div class="tip t-tip"><strong>Tip:</strong> ${esc(tipFor())}</div>
   </div>`;
 }
 
@@ -1189,7 +1215,7 @@ document.addEventListener('click', e => {
   const act = t.dataset.act, id = t.dataset.id;
   const h = id ? S.homes.find(x => x.id === id) : null;
   if (act === 'explain') { explainOpen = !explainOpen; render({keepScroll: true}); }
-  else if (act === 'later') { const days = +t.dataset.snooze || 0; S.dismissed[t.dataset.key] = days ? new Date(Date.now() + days * 864e5).toISOString() : 'read'; save(); render({keepScroll: true}); }
+  else if (act === 'later') { const days = +t.dataset.snooze || 0; for (const k of t.dataset.key.split(' ')) S.dismissed[k] = days ? new Date(Date.now() + days * 864e5).toISOString() : 'read'; save(); render({keepScroll: true}); }
   else if (act === 'mark-read') { S.lastSeen = new Date().toISOString(); for (const k of Object.keys(S.dismissed)) if (S.dismissed[k] === 'read') delete S.dismissed[k]; save(); render({keepScroll: true}); }
   else if (act === 'clear-ex') { S.homes = S.homes.filter(h => !h.ex); S.events = S.events.filter(e => S.homes.some(h => h.id === e.home)); save(); render({keepScroll: true}); toast('Example homes removed.'); }
   else if (act === 'dep') { S.a.dep = +t.dataset.v; save(); render({keepScroll: true}); }

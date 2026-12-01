@@ -288,7 +288,8 @@ function cleanF(f) {
   return {area: pick(f.area, ['high', 'avg', 'low']), cond: pick(f.cond, ['renovated', 'good', 'needs-work']), garden: pick(f.garden, ['yes', 'shared', 'no']),
     parking: pick(f.parking, ['yes', 'no']), epc: pick(f.epc, ['A', 'B', 'C', 'D', 'E', 'F', 'G']), floor: pick(f.floor, ['ground', 'middle', 'top-lift', 'top-no-lift']),
     listed: validDay(f.listed), closing: !!f.closing, closingDate: validDay(f.closingDate), reduced: !!f.reduced,
-    status: pick(f.status, ['under-offer', 'sold-stc']), offerDate: validDay(f.offerDate)};
+    status: pick(f.status, ['under-offer', 'sold-stc', 'off-market']), offerDate: validDay(f.offerDate),
+    offerSeen: !!f.offerSeen, lastForSale: validDay(f.lastForSale), statusSrc: pick(f.statusSrc, ['paste', 'you'])};
 }
 function cleanSold(x) {
   if (!x || !(+x.price > 0)) return null;
@@ -433,14 +434,14 @@ function predict(h) {
   const off = f.status === 'under-offer' || f.status === 'sold-stc';
   if (off) {
     add(8, f.status === 'sold-stc' ? 'Sold STC' : 'Under offer', 'Judgement: a buyer has already agreed a price, which confirms demand.');
-    const toOffer = f.listed && f.offerDate ? dayDiff(f.listed, f.offerDate) : null;
+    const od = offerDays(h), toOffer = od ? od.est : null, how = od && !od.exact ? ' Worked out from when your pastes first showed it under offer.' : '';
     if (toOffer !== null && toOffer >= 0) {
-      if (toOffer <= 14) add(6, `Went under offer in ${toOffer} days`, 'Faster than the 21-day Edinburgh median (ESPC): likely several bidders.');
-      else if (toOffer <= 28) add(2, `Went under offer in ${toOffer} days`, 'Close to the 21-day Edinburgh median (ESPC).');
-      else if (toOffer > 60) add(-4, `Took ${toOffer} days to go under offer`, 'Well past the 21-day median (ESPC): probably sold near the Home Report value.');
+      if (toOffer <= 14) add(6, sellText(h), 'Faster than the 21-day Edinburgh median (ESPC): likely several bidders.' + how);
+      else if (toOffer <= 28) add(2, sellText(h), 'Close to the 21-day Edinburgh median (ESPC).' + how);
+      else if (toOffer > 60) add(-4, sellText(h), 'Well past the 21-day median (ESPC): probably sold near the Home Report value.' + how);
     }
   }
-  const days = off || !f.listed ? null : Math.max(0, dayDiff(f.listed, today()));
+  const days = off || f.status === 'off-market' || !f.listed ? null : Math.max(0, dayDiff(f.listed, today()));
   if (days !== null) {
     if (days < 14) add(3, `Listed ${days} days ago`, 'Edinburgh homes took a median 21 days to go under offer (ESPC).');
     else if (days > 60) add(-10, `Listed ${days} days ago`, 'Well past the 21-day Edinburgh median (ESPC): demand looks weak.');
@@ -461,8 +462,21 @@ function predict(h) {
 }
 
 // ================= lifecycle =================
-const offMarket = h => !!h.sold || h.f.status === 'under-offer' || h.f.status === 'sold-stc';
-const stage = h => h.sold ? 'Sold' : h.f.status === 'sold-stc' ? 'Sold STC' : h.f.status === 'under-offer' ? 'Under offer' : h.f.closing ? 'Closing date' : 'For sale';
+function offerDays(h) {
+  const f = h.f || {};
+  if (!f.listed || !f.offerDate || !f.status) return null;
+  const hi = Math.max(0, dayDiff(f.listed, f.offerDate));
+  if (!f.offerSeen) return {lo: hi, hi, exact: true, est: hi};
+  const lo = f.lastForSale && f.lastForSale >= f.listed && f.lastForSale <= f.offerDate ? dayDiff(f.listed, f.lastForSale) : null;
+  return {lo, hi, exact: false, est: lo !== null ? Math.round((lo + hi) / 2) : hi};
+}
+function sellText(h) {
+  const d = offerDays(h); if (!d) return '';
+  const verb = h.f.status === 'off-market' ? 'Came off the market' : 'Went under offer';
+  return d.exact ? `${verb} after ${d.hi} days` : d.lo !== null && d.lo !== d.hi ? `${verb} after ${d.lo}–${d.hi} days` : `${verb} within ${d.hi} days`;
+}
+const offMarket = h => !!h.sold || h.f.status === 'under-offer' || h.f.status === 'sold-stc' || h.f.status === 'off-market';
+const stage = h => h.sold ? 'Sold' : h.f.status === 'sold-stc' ? 'Sold STC' : h.f.status === 'under-offer' ? 'Under offer' : h.f.status === 'off-market' ? 'Off the market' : h.f.closing ? 'Closing date' : 'For sale';
 const homeName = h => h.name || (h.pc ? 'Home in ' + h.pc : 'Home at offers over ' + fm(h.ask));
 const details = h => [h.beds === 0 ? 'Studio' : h.beds ? h.beds + (h.beds === 1 ? ' bed' : ' bed') : '', h.type ? h.type.toLowerCase().replace(' house', '') : '', h.pc].filter(Boolean).join(' · ');
 const buyable = () => S.homes.filter(h => !offMarket(h));
@@ -470,7 +484,7 @@ const planLabel = () => ({value: 'its Home Report value', typical: 'a typical pr
 function stageLine(h) {
   const f = h.f, st = stage(h);
   if (st === 'Sold') return `Sold ${fmtShort(h.sold.date)} for ${fm(h.sold.price)}`;
-  if (st === 'Sold STC' || st === 'Under offer') return st + (f.offerDate ? ' since ' + fmtShort(f.offerDate) : '');
+  if (st === 'Sold STC' || st === 'Under offer' || st === 'Off the market') { const t = sellText(h); return st + (t ? ' · ' + t.replace(/^(Went under offer|Came off the market) /, '').replace(/^after/, 'after') : f.offerDate ? ' since ' + fmtShort(f.offerDate) : ''); }
   if (st === 'Closing date') return f.closingDate ? 'Closing date ' + fmtDay(f.closingDate) : 'Closing date set';
   return f.listed ? `For sale · ${Math.max(0, dayDiff(f.listed, today()))} days` : 'For sale';
 }
@@ -486,7 +500,7 @@ function diffAndLog(old, h, via) {
   else if (!old.f.reduced && h.f.reduced) logEvent(h.id, 'reduced', 'Price reduced' + by);
   if (!old.f.closing && h.f.closing) logEvent(h.id, 'closing', 'Closing date set' + (h.f.closingDate ? ' for ' + fmtDay(h.f.closingDate) : '') + by);
   else if (h.f.closingDate && old.f.closingDate !== h.f.closingDate) logEvent(h.id, 'closing', 'Closing date set for ' + fmtDay(h.f.closingDate) + by);
-  if (old.f.status !== h.f.status) logEvent(h.id, 'status', h.f.status === 'sold-stc' ? 'Now Sold STC' + by : h.f.status === 'under-offer' ? 'Now under offer' + by : 'Back on the market' + by);
+  if (old.f.status !== h.f.status) logEvent(h.id, 'status', h.f.status === 'sold-stc' ? 'Now Sold STC' + by : h.f.status === 'under-offer' ? 'Now under offer' + by : h.f.status === 'off-market' ? 'Now off the market' + by : 'Back on the market' + by);
   if (!old.sold && h.sold) logEvent(h.id, 'sold', `Sold for ${fm(h.sold.price)}`);
 }
 function upsertHome(h, via) {
@@ -643,12 +657,13 @@ function featuresIn(text) {
   else if (/ground floor|main door/.test(t)) f.floor = 'ground';
   if (/refurbished|renovated|newly decorated|walk[- ]in condition/.test(t)) f.cond = 'renovated';
   else if (/in need of (?:some )?(?:modernisation|updating|refurbishment)|requires? (?:modernisation|updating)|renovation project/.test(t)) f.cond = 'needs-work';
-  if (/sold\s*-?\s*stc|sold subject to contract/.test(t)) f.status = 'sold-stc';
-  else if (/under offer/.test(t)) f.status = 'under-offer';
+  if (/sold\s*-?\s*stc|sold subject to contract|\bsstc\b/.test(t)) f.status = 'sold-stc';
+  else if (/under offer|offer accepted|offer agreed/.test(t)) f.status = 'under-offer';
+  else if (/no longer (?:on the market|available|advertised|being marketed|listed)|(?:this )?property (?:has been )?removed|withdrawn from (?:the )?(?:market|sale)|off the market/.test(t)) f.status = 'off-market';
   return cleanF(f);
 }
 function soldIn(text) {
-  if (/sold\s*-?\s*stc|subject to contract|under offer/i.test(text)) return null;
+  if (/sold\s*-?\s*stc|\bsstc\b|subject to contract|under offer|offer accepted/i.test(text)) return null;
   const m = text.match(/sold[^£\n]{0,40}£\s?(\d{1,3}(?:,\d{3})+|\d{5,7})/i) || text.match(/£\s?(\d{1,3}(?:,\d{3})+|\d{5,7})[^£\n]{0,20}\bsold\b/i);
   if (!m) return null;
   const d = text.match(/sold(?: on)? (\d{1,2}) (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{4})/i);
@@ -764,8 +779,8 @@ function feedItems() {
     if (seenHome.has(h.id + e.kind)) continue; seenHome.add(h.id + e.kind);
     const pr = predict(h), name = homeName(h);
     if (e.kind === 'status' && offMarket(h) && !h.sold) {
-      const days = h.f.listed && h.f.offerDate ? dayDiff(h.f.listed, h.f.offerDate) : null;
-      items.push({key, h, tag: 'Status changed', tone: 'red', title: `${name} is now ${stage(h)}`, body: `${days !== null ? `It went under offer in ${days} days${days <= 14 ? ', faster than most' : ''}. ` : ''}It's out of your cash target now. When the final price is published, usually 2 to 3 months later, I'll remind you to add it.`, action: 'Open the home', href: '#home-' + h.id});
+      const od = offerDays(h), st = stage(h);
+      items.push({key, h, tag: 'Status changed', tone: 'red', title: `${name} is now ${st === 'Sold STC' ? st : st.toLowerCase()}`, body: `${od ? sellText(h) + (od.est <= 14 ? ', faster than most' : od.est > 60 ? ', slower than most' : '') + '. ' : ''}${st === 'Off the market' ? 'It may have sold privately or been withdrawn. ' : ''}It's out of your cash target now. When the final price is published, usually 2 to 3 months later, I'll remind you to add it.`, action: 'Open the home', href: '#home-' + h.id});
     } else if (e.kind === 'closing' && !offMarket(h)) {
       items.push({key, h, tag: 'Closing date', tone: 'amber', title: `${name}: ${h.f.closingDate ? fmtDay(h.f.closingDate) : 'closing date set'}`, body: `Predicted ${fm(pr.low)} to ${fm(pr.high)}. If it goes competitive, plan for up to ${fm(breakdown(h, 'competitive').total)} in cash.`, action: 'Open the home', href: '#home-' + h.id});
     } else if (e.kind === 'added') {
@@ -794,7 +809,7 @@ function feedItems() {
   for (const h of S.homes) {
     if (h.sold) continue;
     const f = h.f;
-    if ((f.status === 'sold-stc' || f.status === 'under-offer')) {
+    if (f.status) {
       const since2 = f.offerDate || S.events.filter(e => e.home === h.id && e.kind === 'status').map(e => e.t.slice(0, 10)).sort().pop();
       const k = 'final-' + h.id;
       if (since2 && dayDiff(since2, today()) >= 56 && !snoozed(k)) items.push({key: k, h, tag: 'Final price', tone: 'green', title: `Has ${homeName(h)}'s final price been published?`, body: `It went under offer ${dayDiff(since2, today())} days ago. Final prices usually appear 2 to 3 months later. Paste its Rightmove or Zoopla sold-price page on Add, or type it in.`, action: 'Record the final price', href: '#home-' + h.id, snooze: 14});
@@ -864,15 +879,38 @@ function viewToday() {
 }
 
 // ================= views: Homes =================
-let homesSort = 'cash';
+let homesSort = 'cash', bulkOpen = false;
+function bulkEditor() {
+  const list = S.homes.filter(h => !h.sold);
+  const opt = (v, cur, t) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`;
+  return `<section class="card stack" aria-labelledby="bulkH">
+    <h2 id="bulkH">Update statuses</h2>
+    <p class="note" style="font-size:14px">Copy each home's status from Rightmove. Add the date it went under offer if you know it (Rightmove doesn't always show it); otherwise today's date is used and the time it took is shown as "within" so many days.</p>
+    <div class="scroll"><table class="t"><thead><tr><th>Home</th><th style="text-align:left">Status</th><th style="text-align:left">Date (under offer or closing date)</th></tr></thead><tbody>
+    ${list.map(h => { const cur = h.f.status || (h.f.closing ? 'closing' : ''); return `<tr><td>${esc(homeName(h))}<span class="note" style="display:block">${esc(stageLine(h))}</span></td>
+      <td style="text-align:left"><label class="sr" for="bs-${esc(h.id)}">Status for ${esc(homeName(h))}</label><select id="bs-${esc(h.id)}" data-bulk="${esc(h.id)}" style="width:auto;min-width:11em">${opt('', cur, 'For sale')}${opt('closing', cur, 'Closing date set')}${opt('under-offer', cur, 'Under offer')}${opt('sold-stc', cur, 'Sold STC')}${opt('off-market', cur, 'Off the market')}</select></td>
+      <td style="text-align:left"><label class="sr" for="bd-${esc(h.id)}">Date for ${esc(homeName(h))}</label><input id="bd-${esc(h.id)}" type="date" style="width:auto" value="${esc(h.f.status ? (h.f.offerSeen ? '' : h.f.offerDate) : h.f.closingDate)}"></td></tr>`; }).join('')}
+    </tbody></table></div>
+    <div class="row"><button type="button" class="primary" data-act="bulk-save">Save all</button><button type="button" data-act="bulk">Cancel</button></div>
+  </section>`;
+}
+function applyStatus(h, v, d) {
+  const n = cleanHome(JSON.parse(JSON.stringify(h)));
+  if (v === 'closing') { n.f.closing = true; n.f.closingDate = d || n.f.closingDate; n.f.status = ''; n.f.offerDate = ''; n.f.offerSeen = false; }
+  else if (v === 'under-offer' || v === 'sold-stc' || v === 'off-market') { n.f.status = v; n.f.statusSrc = 'you'; if (d) { n.f.offerDate = d; n.f.offerSeen = false; } else if (!h.f.offerDate || !h.f.status) { n.f.offerDate = today(); n.f.offerSeen = true; } }
+  else { n.f.status = ''; n.f.offerDate = ''; n.f.offerSeen = false; n.f.closing = false; n.f.closingDate = ''; }
+  n.f.statusSrc = 'you';
+  return n;
+}
 function viewHomes() {
-  const groups = [['For sale', h => !offMarket(h) && !h.f.closing], ['Closing date set', h => !offMarket(h) && h.f.closing], ['Under offer or Sold STC', h => offMarket(h) && !h.sold]];
+  const groups = [['For sale', h => !offMarket(h) && !h.f.closing], ['Closing date set', h => !offMarket(h) && h.f.closing], ['Under offer, Sold STC or off the market', h => offMarket(h) && !h.sold]];
   const sorter = {cash: (a, b) => breakdown(a, S.a.plan).total - breakdown(b, S.a.plan).total, score: (a, b) => predict(b).score - predict(a).score, newest: (a, b) => b.added.localeCompare(a.added)}[homesSort];
   const row = h => { const b = breakdown(h, S.a.plan), pr = predict(h); return `<a href="#home-${esc(h.id)}">${photo(h, '', 76, 57)}<span class="stack" style="gap:2px"><span style="font-weight:700">${esc(homeName(h))}</span><span class="note">${esc([h.src, details(h)].filter(Boolean).join(' · '))}</span><span class="tag" style="color:var(--${h.f.closing && !offMarket(h) ? 'red' : offMarket(h) ? 'mute' : 'mute'})">${esc(stageLine(h))}${h.hrEst ? ' · Home Report value needed' : ''}</span></span><span class="stack" style="gap:2px;align-items:flex-end"><span class="fig num" style="font-size:18px">${offMarket(h) ? fmtPct(pr.lo) + '–' + fmtPct(pr.hi).replace('%', '') + '%' : fm(b.total)}</span><span class="note num" style="font-size:13px">${offMarket(h) ? 'predicted' : 'score ' + pr.score}</span></span></a>`; };
   const active = S.homes.filter(h => !h.sold);
   const rows = buyable().map(h => ({h, b: breakdown(h, S.a.plan), pr: predict(h)})).sort((a, b) => a.b.total - b.b.total);
   return `<div class="page">
-    <div class="row" style="justify-content:space-between"><h1 tabindex="-1">Your homes</h1><a class="btn primary" href="#add">Add homes</a></div>
+    <div class="row" style="justify-content:space-between"><h1 tabindex="-1">Your homes</h1><div class="row"><button type="button" data-act="bulk" aria-expanded="${bulkOpen}">${bulkOpen ? 'Close' : 'Update statuses'}</button><a class="btn primary" href="#add">Add homes</a></div></div>
+    ${bulkOpen ? bulkEditor() : ''}
     <div class="row" style="justify-content:space-between"><p class="note">${active.length} you're tracking. Cash at ${planLabel().replace('its ', "each home's ")}. Sold homes are in <a href="#history">History</a>.</p>
       <label class="row" style="gap:6px;font-size:14px">Sort <select id="homesSort" style="width:auto;min-height:40px"><option value="cash" ${homesSort === 'cash' ? 'selected' : ''}>Cash needed</option><option value="score" ${homesSort === 'score' ? 'selected' : ''}>Desirability</option><option value="newest" ${homesSort === 'newest' ? 'selected' : ''}>Newest</option></select></label></div>
     ${active.length ? groups.map(([title, test]) => { const list = active.filter(test).sort(sorter); return list.length ? `<section class="stack" style="gap:8px"><h2>${title} <span class="note" style="font-weight:600">${list.length}</span></h2><div class="hl">${list.map(row).join('')}</div></section>` : ''; }).join('') : `<div class="card stack"><p>No homes yet.</p><a class="btn primary" href="#add">Import from Rightmove or Zoopla</a></div>`}
@@ -952,7 +990,7 @@ function viewHome(id) {
 
     ${h.sold ? '' : `<section class="card stack" aria-labelledby="uH"><h2 id="uH">Update this home</h2>
       <div class="grid2">
-        <div><label class="lab" for="uStatus">Status</label><select id="uStatus"><option value="">For sale</option><option value="closing" ${f.closing && !f.status ? 'selected' : ''}>Closing date set</option><option value="under-offer" ${f.status === 'under-offer' ? 'selected' : ''}>Under offer</option><option value="sold-stc" ${f.status === 'sold-stc' ? 'selected' : ''}>Sold STC</option></select></div>
+        <div><label class="lab" for="uStatus">Status</label><select id="uStatus"><option value="">For sale</option><option value="closing" ${f.closing && !f.status ? 'selected' : ''}>Closing date set</option><option value="under-offer" ${f.status === 'under-offer' ? 'selected' : ''}>Under offer</option><option value="sold-stc" ${f.status === 'sold-stc' ? 'selected' : ''}>Sold STC</option><option value="off-market" ${f.status === 'off-market' ? 'selected' : ''}>Off the market</option></select></div>
         <div><label class="lab" for="uDate">Date (closing date or went under offer)</label><input id="uDate" type="date" value="${esc(f.status ? f.offerDate : f.closingDate)}"></div>
       </div>
       <div class="row"><button type="button" class="primary" data-act="update-status" data-id="${esc(h.id)}">Save status</button></div>
@@ -1089,7 +1127,7 @@ function showImport(list) {
   msg.textContent = `Found ${pendingImport.length}: ${[newN ? newN + ' new' : '', upd ? upd + ' already on your list (I’ll update ' + (upd === 1 ? 'it' : 'them') + ')' : '', skip ? skip + (skip === 1 ? ' sold home that isn’t' : ' sold homes that aren’t') + ' on your list (skipped)' : ''].filter(Boolean).join(', ')}.`;
   $('impList').innerHTML = pendingImport.map((x, i) => {
     const changes = x.match ? changesFor(x.match, x) : [];
-    const desc = x.match ? (changes.length ? 'Update: ' + changes.join('; ') : 'No changes') : x.sold ? 'Sold, but not on your list' : [fm(x.ask), x.beds === 0 ? 'Studio' : x.beds ? x.beds + ' bed' : '', x.type, x.key?.src, x.f.status === 'sold-stc' ? 'Sold STC' : x.f.status === 'under-offer' ? 'Under offer' : '', x.f.closing ? 'Closing date' : ''].filter(Boolean).join(' · ');
+    const desc = x.match ? (changes.length ? 'Update: ' + changes.join('; ') : 'No changes') : x.sold ? 'Sold, but not on your list' : [fm(x.ask), x.beds === 0 ? 'Studio' : x.beds ? x.beds + ' bed' : '', x.type, x.key?.src, x.f.status === 'sold-stc' ? 'Sold STC' : x.f.status === 'under-offer' ? 'Under offer' : x.f.status === 'off-market' ? 'Off the market' : '', x.f.closing ? 'Closing date' : ''].filter(Boolean).join(' · ');
     const can = x.match ? changes.length > 0 : !x.sold;
     return `<div class="imp"><input type="checkbox" id="imp-${i}" ${can ? 'checked' : 'disabled'} aria-label="Include ${esc(x.name || 'this home')}">
       ${photo({id: x.key?.id || 'imp' + i, img: x.img, type: x.type}, '', 64, 48)}
@@ -1103,8 +1141,8 @@ function changesFor(h, x) {
   const c = [];
   if (x.sold && !h.sold) c.push(`final price ${fm(x.sold.price)}`);
   if (!x.sold && x.ask && x.ask !== h.ask) c.push(`asking price ${fm(h.ask)} → ${fm(x.ask)}`);
-  if (x.f.status && x.f.status !== h.f.status) c.push(x.f.status === 'sold-stc' ? 'now Sold STC' : 'now under offer');
-  if (!x.sold && !x.f.status && h.f.status && !h.sold && x.ask) c.push('back on the market');
+  if (x.f.status && x.f.status !== h.f.status) c.push(x.f.status === 'sold-stc' ? 'now Sold STC' : x.f.status === 'off-market' ? 'now off the market' : 'now under offer');
+  if (!x.sold && !x.f.status && h.f.status && h.f.statusSrc === 'paste' && !h.sold && x.ask) c.push('back on the market');
   if (x.f.closing && !h.f.closing) c.push('closing date set');
   if (x.f.reduced && !h.f.reduced) c.push('price reduced');
   if (x.img && !h.img) c.push('photo');
@@ -1119,8 +1157,15 @@ function applyImport() {
       const old = x.match, h = cleanHome(JSON.parse(JSON.stringify(old)));
       if (x.sold && !h.sold) { const pr = predict(old); h.sold = {price: x.sold.price, date: x.sold.date || today(), lo: pr.lo, hi: pr.hi, centre: pr.centre, score: pr.score, hrKnown: !old.hrEst}; }
       if (!x.sold && x.ask) { if (x.ask < h.ask) h.f.reduced = true; h.ask = x.ask; if (h.hrEst) h.hr = x.ask; }
-      if (x.f.status && x.f.status !== h.f.status) { h.f.status = x.f.status; h.f.offerDate = h.f.offerDate || today(); }
-      if (!x.sold && !x.f.status && h.f.status && x.ask) { h.f.status = ''; h.f.offerDate = ''; }
+      if (x.f.status && x.f.status !== h.f.status) {
+        const wasOff = h.f.status === 'under-offer' || h.f.status === 'sold-stc';
+        h.f.status = x.f.status; h.f.statusSrc = 'paste';
+        if (!wasOff || !h.f.offerDate) { h.f.offerDate = today(); h.f.offerSeen = true; }
+      }
+      if (!x.sold && !x.f.status && x.ask) {
+        if (h.f.status && h.f.statusSrc === 'paste') { h.f.status = ''; h.f.offerDate = ''; h.f.offerSeen = false; }
+        if (!h.f.status) h.f.lastForSale = today();
+      }
       if (x.f.closing) h.f.closing = true;
       if (x.f.reduced) h.f.reduced = true;
       for (const k of ['garden', 'parking', 'epc', 'floor', 'cond', 'listed']) if (x.f[k] && !h.f[k]) h.f[k] = x.f[k];
@@ -1128,7 +1173,7 @@ function applyImport() {
       upsertHome(h, via); updated++; first = first || h.id;
     } else if (!x.sold) {
       const hr = parseMoney($('imp-hr-' + i)?.value);
-      const h = cleanHome({id: x.key?.id || uid(), name: x.name, url: x.key?.url || '', img: x.img, ask: x.ask, hr: hr > 0 ? hr : x.ask, hrEst: !(hr > 0), type: x.type, beds: x.beds, pc: x.pc, f: {...x.f, offerDate: x.f.status ? today() : ''}, added: new Date().toISOString()});
+      const h = cleanHome({id: x.key?.id || uid(), name: x.name, url: x.key?.url || '', img: x.img, ask: x.ask, hr: hr > 0 ? hr : x.ask, hrEst: !(hr > 0), type: x.type, beds: x.beds, pc: x.pc, f: {...x.f, offerDate: x.f.status ? today() : '', offerSeen: !!x.f.status, statusSrc: x.f.status ? 'paste' : '', lastForSale: x.f.status ? '' : today()}, added: new Date().toISOString()});
       upsertHome(h, via); added++; first = first || h.id;
     }
   });
@@ -1237,8 +1282,8 @@ document.addEventListener('click', e => {
   else if (act === 'update-status' && h) {
     const v = $('uStatus').value, d = validDay($('uDate').value), n = cleanHome(JSON.parse(JSON.stringify(h)));
     if (v === 'closing') { n.f.closing = true; n.f.closingDate = d || n.f.closingDate; n.f.status = ''; n.f.offerDate = ''; }
-    else if (v === 'under-offer' || v === 'sold-stc') { n.f.status = v; n.f.offerDate = d || h.f.offerDate || today(); }
-    else { n.f.status = ''; n.f.offerDate = ''; n.f.closing = false; n.f.closingDate = ''; }
+    else if (v === 'under-offer' || v === 'sold-stc' || v === 'off-market') { n.f.status = v; n.f.statusSrc = 'you'; if (d) { n.f.offerDate = d; n.f.offerSeen = false; } else if (!h.f.offerDate) { n.f.offerDate = today(); n.f.offerSeen = true; } }
+    else { n.f.status = ''; n.f.offerDate = ''; n.f.offerSeen = false; n.f.closing = false; n.f.closingDate = ''; n.f.statusSrc = 'you'; }
     upsertHome(n); save(); render({keepScroll: true}); toast('Status saved: ' + stageLine(n) + '.');
   }
   else if (act === 'record-sold' && h) {
@@ -1251,6 +1296,19 @@ document.addEventListener('click', e => {
     toast(`Recorded ${fm(price)}${h.hrEst ? '.' : `: ${fmtPct(p)} of the Home Report value, ${p >= pr.lo - 0.05 && p <= pr.hi + 0.05 ? 'inside' : 'outside'} the predicted range.`}`);
   }
   else if (act === 'unsold' && h) { const n = cleanHome(JSON.parse(JSON.stringify(h))); n.sold = null; const i = S.homes.indexOf(h); S.homes[i] = n; S.events = S.events.filter(e => !(e.home === h.id && e.kind === 'sold')); save(); render({keepScroll: true}); }
+  else if (act === 'bulk') { bulkOpen = !bulkOpen; render({keepScroll: true}); }
+  else if (act === 'bulk-save') {
+    let n = 0;
+    for (const sel of document.querySelectorAll('[data-bulk]')) {
+      const h = S.homes.find(x => x.id === sel.dataset.bulk); if (!h) continue;
+      const v = sel.value, d = validDay($('bd-' + h.id).value), cur = h.f.status || (h.f.closing ? 'closing' : '');
+      const dateChanged = d && d !== (h.f.status ? h.f.offerDate : h.f.closingDate);
+      if (v === cur && !dateChanged) continue;
+      upsertHome(applyStatus(h, v, d)); n++;
+    }
+    bulkOpen = false; save(); render({keepScroll: true});
+    toast(n ? `Updated ${n} ${n === 1 ? 'home' : 'homes'}.` : 'No changes.');
+  }
   else if (act === 'pdf') $('pdfIn').click();
   else if (act === 'pick-img') $('imgIn').click();
   else if (act === 'pic-clear') { formThumb = null; $('fImg').value = ''; showFormPic(); }

@@ -325,6 +325,7 @@ function makeExamples() {
 const ex0 = makeExamples();
 let S = {v: 2, homes: ex0.homes, a: {...DEFAULT_A}, b: {...DEFAULT_B}, events: ex0.events, lastSeen: null, dismissed: {}, targetLog: []};
 const thumbs = {};
+let stashedImport = null;
 let editing = null, formThumb, pendingImport = [], lastDeleted = null, explainOpen = false, focusAfter = null;
 
 function adopt(d) {
@@ -339,6 +340,7 @@ function adopt(d) {
   S.lastSeen = typeof d.lastSeen === 'string' ? d.lastSeen : null;
   S.dismissed = d.dismissed && typeof d.dismissed === 'object' ? d.dismissed : {};
   S.savedAt = typeof d.savedAt === 'string' ? d.savedAt : '';
+  S.lastPaste = validDay(d.lastPaste);
   S.targetLog = Array.isArray(d.targetLog) ? d.targetLog.filter(x => x && x.d && x.lo >= 0).slice(-90) : [];
 }
 
@@ -350,7 +352,7 @@ function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 600); }
 async function flush() {
   saveTimer = null;
   S.savedAt = new Date().toISOString();
-  const body = {v: 2, savedAt: S.savedAt, homes: S.homes, a: S.a, b: S.b, events: S.events.slice(-400), lastSeen: S.lastSeen, dismissed: S.dismissed, targetLog: S.targetLog.slice(-90)};
+  const body = {v: 2, savedAt: S.savedAt, homes: S.homes, a: S.a, b: S.b, events: S.events.slice(-400), lastSeen: S.lastSeen, dismissed: S.dismissed, targetLog: S.targetLog.slice(-90), lastPaste: S.lastPaste || ''};
   try { localStorage.setItem(LS, JSON.stringify(body)); } catch (e) {}
   if (!docRef) { setSaved('Saved in this browser.'); return; }
   if (writing) { pending = true; return; }
@@ -767,7 +769,8 @@ function render(opts = {}) {
   const html = r.view === 'home' ? viewHome(r.id) : r.view === 'homes' ? viewHomes() : r.view === 'add' ? viewAdd(r.id) : r.view === 'history' ? viewHistory() : r.view === 'you' ? viewYou() : viewToday();
   $('main').innerHTML = html;
   lastView = r.view;
-  if (r.view === 'add') afterAdd();
+  if (r.view === 'add') { afterAdd(); if (stashedImport) { const l = stashedImport; stashedImport = null; showImport(l); } }
+  if (r.view === 'today') afterToday();
   if (changed && !opts.keepScroll) { window.scrollTo(0, 0); (focusAfter ? $(focusAfter) : $('main').querySelector('h1'))?.focus({preventScroll: false}); focusAfter = null; }
   document.title = (r.view === 'home' ? (S.homes.find(h => h.id === r.id) ? homeName(S.homes.find(h => h.id === r.id)) : 'Home') : NAV.find(n => n[0] === r.view)?.[1] || 'Today') + ' · Threshold';
 }
@@ -806,7 +809,7 @@ function feedItems() {
     } else if (e.kind === 'added') {
       added.push({key, h});
     } else if (e.kind === 'reduced' || e.kind === 'price') {
-      items.push({key, h, tag: 'Price changed', tone: 'amber', title: `${name}: ${e.text.toLowerCase()}`, body: `Desirability now ${pr.score}. Cash needed about ${fm(breakdown(h, S.a.plan).total)}.`, action: 'Open the home', href: '#home-' + h.id});
+      items.push({key, h, tag: 'Price changed', tone: 'amber', title: `${name}: ${e.text.charAt(0).toLowerCase() + e.text.slice(1)}`, body: `Desirability now ${pr.score}. Cash needed about ${fm(breakdown(h, S.a.plan).total)}.`, action: 'Open the home', href: '#home-' + h.id});
     } else if (e.kind === 'hr') {
       items.push({key, h, tag: 'Home Report', tone: 'slate', title: `${name}: ${e.text}`, body: `Cash needed is now about ${fm(breakdown(h, S.a.plan).total)} at ${planLabel()}.`, action: 'Open the home', href: '#home-' + h.id});
     } else if (e.kind === 'sold' && h.sold) {
@@ -873,6 +876,50 @@ function tipFor() {
   if (!buyable().length) return 'Copy your Rightmove or Zoopla saved properties and paste them on Add. Each home keeps its photo, link and history.';
   return 'Re-paste your saved properties every few days. I’ll spot price cuts, closing dates and sales, and log them on each home’s timeline.';
 }
+function lastPasteDay() {
+  if (S.lastPaste) return S.lastPaste;
+  const ev = S.events.filter(e => /paste\)$|^Imported from (Rightmove|Zoopla)/.test(e.text)).map(e => e.t.slice(0, 10)).sort();
+  return ev.length ? ev[ev.length - 1] : '';
+}
+function updateCard() {
+  const tracked = S.homes.filter(h => !h.ex && !h.sold && h.src);
+  if (!tracked.length) return '';
+  const last = lastPasteDay(), days = last ? dayDiff(last, today()) : null;
+  const snoozed = S.dismissed['paste-reminder'] && S.dismissed['paste-reminder'] > new Date().toISOString();
+  if ((days !== null && days < 3) || snoozed) return '';
+  const srcs = [...new Set(tracked.map(h => h.src))], site = srcs.length === 1 ? srcs[0] : 'Rightmove or Zoopla';
+  return `<section class="card stack t-update" aria-labelledby="upH" style="border:1.5px solid var(--sand)">
+    <div class="row" style="justify-content:space-between;align-items:baseline"><h2 id="upH">Time to update from ${site}</h2><span class="note">${days === null ? 'Not updated yet' : `Last updated ${days} days ago`}</span></div>
+    <p style="font-size:15px">I can't check ${site} for you, so a quick paste keeps ${tracked.length === 1 ? 'your home' : `your ${tracked.length} homes`} current: new statuses, price cuts, sold prices and Home Report values. It only ever moves a home forward.</p>
+    <ol style="margin:0;padding-left:20px;font-size:15px;line-height:1.7"><li>Open your saved properties on ${srcs.includes('Zoopla') && srcs.length === 1 ? '<a href="https://www.zoopla.co.uk/" target="_blank" rel="noopener">Zoopla ↗</a>' : '<a href="https://www.rightmove.co.uk/" target="_blank" rel="noopener">Rightmove ↗</a>'}</li><li>Press <strong>Cmd+A</strong>, then <strong>Cmd+C</strong></li><li>Click the box below and press <strong>Cmd+V</strong></li></ol>
+    <label class="sr" for="todayPaste">Paste your saved properties</label>
+    <textarea id="todayPaste" rows="2" placeholder="Click here and press Cmd+V"></textarea>
+    <div id="todayMsg" hidden></div>
+    <div class="row"><button type="button" data-act="later" data-key="paste-reminder" data-snooze="3">Remind me in 3 days</button></div>
+  </section>`;
+}
+function afterToday() {
+  const box = $('todayPaste'); if (!box) return;
+  const run = list => {
+    const items = list.map(x => ({...x, match: matchHome(x) || null}));
+    const msg = $('todayMsg'); msg.hidden = false;
+    if (!items.length) { msg.className = 'err'; msg.textContent = "I couldn't find any homes in that paste. Copy the whole saved-properties page (Cmd+A, then Cmd+C)."; return; }
+    const updates = items.filter(x => x.match && changesFor(x.match, x).length), fresh = items.filter(x => !x.match && !x.sold && !x.hrOnly && !x.similar), loose = items.filter(x => x.hrOnly && !x.match);
+    updates.forEach(x => { x.include = true; });
+    const {updated} = applyItems(updates);
+    S.lastPaste = today(); save();
+    if (fresh.length || loose.length) {
+      stashedImport = list;
+      toast(updated ? `Updated ${updated} ${updated === 1 ? 'home' : 'homes'}. Review the rest on Add.` : 'Review what I found on Add.');
+      location.hash = '#add';
+    } else {
+      render({keepScroll: true});
+      toast(updated ? `Updated ${updated} ${updated === 1 ? 'home' : 'homes'}. The changes are in your feed.` : 'Everything is already up to date.');
+    }
+  };
+  box.addEventListener('paste', e => { const html = e.clipboardData?.getData('text/html') || '', text = e.clipboardData?.getData('text/plain') || ''; e.preventDefault(); box.value = ''; run(parseListings(html, text)); });
+  box.addEventListener('change', () => { const t = box.value; if (t.trim()) { box.value = ''; run(parseListings('', t)); } });
+}
 function viewToday() {
   const t = target(), prev = logTarget(t), feed = feedItems(), hr = new Date().getHours();
   const greet = hr < 12 ? 'Good morning.' : hr < 18 ? 'Good afternoon.' : 'Good evening.';
@@ -897,7 +944,7 @@ function viewToday() {
       ${explainOpen ? `<div class="sub" style="font-size:15px;border-top:1px solid var(--heroline);padding-top:10px">For each home still for sale: the sale price at ${planLabel()}, minus a mortgage of ${100 - S.a.dep}% of the lower of that price and the Home Report value, plus LBTT and your other costs (${fm(S.a.sol + S.a.mort + S.a.move)}). The range runs from your cheapest home to your dearest. Change the deposit and plan on You.</div>` : ''}
     </section></div>
 
-    <section class="stack t-feed" aria-labelledby="fH">
+    <section class="stack t-feed" aria-labelledby="fH">${updateCard()}
       <div class="row" style="justify-content:space-between"><h2 id="fH">${feed.length ? `${feed.length} ${feed.length === 1 ? 'thing' : 'things'} since you last looked` : 'All caught up'}</h2>${feed.length ? '<button type="button" class="link" data-act="mark-read">Mark all as read</button>' : ''}</div>
       ${feed.length ? `<div class="feed">${feed.map(i => `<article class="card fi">
         <div class="top">${i.group ? `<div class="phstack">${i.group.slice(0, 3).map(g => photo(g, '', 64, 64)).join('')}</div>` : photo(i.h, '', 64, 64)}<div class="stack" style="gap:3px"><span class="tag" style="color:var(--${i.tone === 'slate' ? 'brandink' : i.tone})">${esc(i.tag)}</span><h3>${esc(i.title)}</h3><p class="note" style="font-size:15px">${esc(i.body)}</p></div></div>
@@ -1192,9 +1239,17 @@ function changesFor(h, x) {
   return c;
 }
 function applyImport() {
+  pendingImport.forEach((x, i) => { x.include = !!$('imp-' + i)?.checked; x.hrValue = $('imp-hr-' + i)?.value || ''; x.selId = $('imp-sel-' + i)?.value || ''; });
+  const {added, updated, first} = applyItems(pendingImport);
+  if (!added && !updated) { $('impMsg').textContent = 'Tick at least one home.'; return; }
+  pendingImport = []; save();
+  toast([added ? `Added ${added} ${added === 1 ? 'home' : 'homes'}` : '', updated ? `updated ${updated}` : ''].filter(Boolean).join(', ') + '.');
+  location.hash = added + updated === 1 ? '#home-' + first : '#today';
+}
+function applyItems(list) {
   let added = 0, updated = 0, first = null;
-  pendingImport.forEach((x, i) => {
-    if (!$('imp-' + i)?.checked) return;
+  list.forEach(x => {
+    if (!x.include) return;
     const via = x.key?.src || 'listing';
     if (x.match) {
       const old = x.match, h = cleanHome(JSON.parse(JSON.stringify(old)));
@@ -1213,19 +1268,17 @@ function applyImport() {
       if (x.img && !h.img) h.img = x.img;
       upsertHome(h, via); updated++; first = first || h.id;
     } else if (x.hrOnly) {
-      const h = S.homes.find(y => y.id === $('imp-sel-' + i)?.value); if (!h) return;
+      const h = S.homes.find(y => y.id === x.selId); if (!h) return;
       const n = cleanHome(JSON.parse(JSON.stringify(h))); n.hr = x.hr; n.hrEst = false;
       upsertHome(n); updated++; first = first || n.id;
     } else if (!x.sold) {
-      const hr = parseMoney($('imp-hr-' + i)?.value);
+      const hr = parseMoney(x.hrValue) || x.hr || 0;
       const h = cleanHome({id: x.key?.id || uid(), name: x.name, url: x.key?.url || '', img: x.img, ask: x.ask, hr: hr > 0 ? hr : x.ask, hrEst: !(hr > 0), type: x.type, beds: x.beds, pc: x.pc, f: {...x.f, offerDate: x.f.status ? today() : '', offerSeen: !!x.f.status, statusSrc: x.f.status ? 'paste' : '', lastForSale: x.f.status ? '' : today()}, added: new Date().toISOString()});
       upsertHome(h, via); added++; first = first || h.id;
     }
   });
-  if (!added && !updated) { $('impMsg').textContent = 'Tick at least one home.'; return; }
-  pendingImport = []; save();
-  toast([added ? `Added ${added} ${added === 1 ? 'home' : 'homes'}` : '', updated ? `updated ${updated}` : ''].filter(Boolean).join(', ') + '.');
-  location.hash = added + updated === 1 ? '#home-' + first : '#today';
+  if (added || updated) S.lastPaste = today();
+  return {added, updated, first};
 }
 
 // ================= views: History =================

@@ -58,7 +58,7 @@ input,select{font:16px "Source Sans 3",system-ui,sans-serif;min-height:44px;padd
 .top .note{color:#b5c1ca}
 .ex{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--sandpale);padding:8px 14px;border-radius:8px;margin-bottom:16px}
 .chart{display:grid;gap:14px}
-.bar{display:grid;grid-template-columns:minmax(9em,15em) minmax(0,1fr) max-content;gap:6px 16px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;border:1.5px solid transparent;background:none;text-align:left;width:100%;min-height:0;font-weight:400}
+.bar{display:grid;grid-template-columns:56px minmax(8em,14em) minmax(0,1fr) max-content;gap:6px 16px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;border:1.5px solid transparent;background:none;text-align:left;width:100%;min-height:0;font-weight:400}
 .bar[aria-current=true]{border-color:var(--sand);background:var(--panel)}
 .bar .nm{font-weight:700;line-height:1.25}
 .bar .nm span{display:block;font-weight:400;font-size:14px;color:var(--mute)}
@@ -98,7 +98,20 @@ dl.gl dt{font-weight:700}dl.gl dd{margin:2px 0 0}
 .msg{border-left:4px solid var(--sand);padding:8px 12px;background:var(--bg);border-radius:4px}
 .err{border-left-color:var(--red)}
 footer{font-size:14px;color:var(--mute)}
-@media(max-width:760px){.top .wrap,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) max-content}.bar .track{grid-column:1/-1;grid-row:2}}
+.pic{display:block;width:56px;height:42px;border-radius:6px;overflow:hidden;flex:none;background:var(--sandpale) center/22px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a07f45' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-7 9 7v9H3z'/%3E%3Cpath d='M10 20v-5h4v5'/%3E%3C/svg%3E")}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic img.broken{display:none}
+.pic.hero{width:100%;height:auto;aspect-ratio:16/9;max-height:300px;margin-bottom:14px;background-size:48px}
+.drop{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;border:2px dashed var(--line);border-radius:10px;padding:12px}
+.drop.over{border-color:var(--sand);background:var(--sandpale)}
+.drop .pic{width:96px;height:72px}
+textarea{font:16px "Source Sans 3",system-ui,sans-serif;width:100%;min-height:88px;padding:10px;border:1.5px dashed var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+textarea:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
+.imp{display:grid;grid-template-columns:auto 56px minmax(0,1fr) minmax(10em,13em);gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.imp input[type=checkbox]{width:22px;height:22px;min-height:0}
+.imp .meta{font-size:14px;color:var(--mute)}
+.est{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--sandpale);color:var(--ink)}
+@media(max-width:760px){.top .wrap,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:56px minmax(0,1fr) max-content}.imp{grid-template-columns:auto 56px minmax(0,1fr)}.imp .hrIn{grid-column:1/-1}.bar .track{grid-column:1/-1;grid-row:2}}
 @media(max-width:600px){table{font-size:14px}.range{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.track i{transition:width .35s ease}}
 </style>
@@ -136,6 +149,18 @@ footer{font-size:14px;color:var(--mute)}
   </div>
 </section>
 
+<section class="band" style="padding-top:0" aria-labelledby="impTitle">
+  <div class="wrap card">
+    <h2 id="impTitle">Import your Rightmove saved properties</h2>
+    <p class="note">On Rightmove, open your saved properties and press Cmd+A then Cmd+C (Ctrl+A, Ctrl+C on Windows). Then click the box below and press Cmd+V. Nothing is fetched from Rightmove: the app only reads what you paste, keeping each listing's link and photo address.</p>
+    <label class="lab" for="impBox">Paste your saved properties here</label>
+    <textarea id="impBox" rows="3" placeholder="Click here and press Cmd+V"></textarea>
+    <div id="impMsg" class="msg" hidden></div>
+    <div id="impList"></div>
+    <div class="acts" id="impActs" hidden><button type="button" class="primary" id="impAdd">Add homes</button><button type="button" id="impCancel">Cancel</button></div>
+  </div>
+</section>
+
 <section class="band" style="padding-top:0">
   <div class="wrap two">
     <article class="card stmt" id="stmt" aria-live="polite"></article>
@@ -145,11 +170,14 @@ footer{font-size:14px;color:var(--mute)}
       <form id="form" novalidate>
         <div class="row2">
           <div><label class="lab" for="fAsk">Offers over</label><input id="fAsk" inputmode="numeric" placeholder="e.g. 195,000" autocomplete="off"></div>
-          <div><label class="lab" for="fHr">Home Report value</label><input id="fHr" inputmode="numeric" placeholder="e.g. 205,000" autocomplete="off"></div>
+          <div><label class="lab" for="fHr">Home Report value</label><input id="fHr" inputmode="numeric" placeholder="e.g. 205,000, or leave blank" autocomplete="off"></div>
         </div>
         <p class="note" id="fPreview" aria-live="polite"></p>
         <div><label class="lab" for="fName">Address or nickname (optional)</label><input id="fName" autocomplete="off"></div>
-        <div><label class="lab" for="fUrl">Listing link (optional, kept for reference)</label><input id="fUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>
+        <div><label class="lab" for="fUrl">Listing link, e.g. on Rightmove (optional)</label><input id="fUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://www.rightmove.co.uk/properties/…"></div>
+        <div><span class="lab" id="picLab">Listing photo (optional)</span>
+          <div class="drop" id="drop" aria-labelledby="picLab"><span class="pic" id="fPic"></span><span style="flex:1 1 12em">Drop or paste a picture here, or <label for="imgIn" class="link" style="display:inline;cursor:pointer">choose a file</label>.</span><input id="imgIn" type="file" accept="image/*" hidden><button type="button" id="picClear" hidden>Remove photo</button></div></div>
+        <div><label class="lab" for="fImg">Or a photo address (right-click the listing photo, Copy Image Address)</label><input id="fImg" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>
         <div class="row2">
           <div><label class="lab" for="fType">Property type</label><select id="fType"><option value="">Not set</option><option>Flat</option><option>Terraced house</option><option>Semi-detached house</option><option>Detached house</option><option>Bungalow</option><option>Other</option></select></div>
           <div><label class="lab" for="fBeds">Bedrooms</label><select id="fBeds"><option value="">Not set</option><option value="0">Studio</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
@@ -241,6 +269,10 @@ const GLOSSARY = [
 
 let S = {homes: EXAMPLES.map(h => ({...h})), a: {...DEFAULT_A}, b: {...DEFAULT_B}, scen: 'typical', sel: 'ex1'};
 let editing = null, lastDeleted = null, imported = false;
+// Photos: a remote https address (h.img) and/or a small picture the user dropped in (S.thumbs[id], saved separately).
+const thumbs = {};
+let formThumb;   // undefined = unchanged, null = removed, string = new picture
+let pending_import = [];
 
 // ---- maths ----
 function lbtt(p, ftb) {
@@ -262,6 +294,11 @@ function breakdown(h, s) {
   return {price, lend, loan, dep: lend - loan, over: price - lend, tax, fees, total: price - loan + tax + fees};
 }
 const homeName = h => h.name || (h.pc ? 'Home in ' + h.pc : 'Home at offers over ' + fm(h.ask));
+const httpsOnly = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
+const isRightmove = u => /^https:\/\/(www\.)?rightmove\.co\.uk\//i.test(u || '');
+const picSrc = h => thumbs[h.id] || httpsOnly(h.img);
+const pic = (src, cls = '', alt = '') => `<span class="pic ${cls}">${src ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer" data-pic>` : ''}</span>`;
+document.addEventListener('error', e => { if (e.target?.dataset?.pic !== undefined) e.target.classList.add('broken'); }, true);
 const details = h => [h.beds === 0 ? 'Studio' : h.beds ? h.beds + (h.beds === 1 ? ' bedroom' : ' bedrooms') : '', h.type, h.pc].filter(Boolean).join(' · ');
 
 // ---- Home Report reader (runs in the browser; tested on sample text only) ----
@@ -343,11 +380,13 @@ async function readPdf(file) {
 let db = null, docRef = null, saveTimer = null, writing = false, pending = false;
 const LS = 'firsthomehq.v1';
 function setSaved(t) { $('savedNote').textContent = t; }
+window.addEventListener('pagehide', () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; flush(); } });
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 600);
 }
 async function flush() {
+  saveTimer = null;
   const body = {homes: S.homes, a: S.a, b: S.b, scen: S.scen, v: 1};
   try { localStorage.setItem(LS, JSON.stringify(body)); } catch (e) {}
   if (!docRef) { setSaved(db === false ? 'Saved in this browser only.' : 'Saved in this browser.'); return; }
@@ -360,22 +399,35 @@ async function flush() {
 }
 function adopt(d) {
   if (!d || !Array.isArray(d.homes)) return;
-  S.homes = d.homes.filter(h => h && h.ask > 0 && h.hr > 0).map(h => ({id: String(h.id || uid()), ex: !!h.ex, name: String(h.name || ''), url: String(h.url || ''), ask: +h.ask, hr: +h.hr, type: String(h.type || ''), beds: h.beds === '' || h.beds == null ? null : +h.beds, pc: String(h.pc || '')}));
+  S.homes = d.homes.filter(h => h && h.ask > 0 && h.hr > 0).map(h => ({id: String(h.id || uid()).replace(/[^\w-]/g, '').slice(0, 40) || uid(), ex: !!h.ex, name: String(h.name || ''), url: httpsOnly(h.url), img: httpsOnly(h.img), thumb: !!h.thumb, hrEst: !!h.hrEst, ask: +h.ask, hr: +h.hr, type: String(h.type || ''), beds: h.beds === '' || h.beds == null ? null : +h.beds, pc: String(h.pc || '')}));
   S.a = {...DEFAULT_A, ...(d.a || {})};
   S.b = {...DEFAULT_B, ...(d.b || {})};
   if (SCEN.some(s => s[0] === d.scen)) S.scen = d.scen;
   S.sel = S.homes[0]?.id || null;
 }
 try { const l = JSON.parse(localStorage.getItem(LS) || 'null'); if (l) adopt(l); } catch (e) {}
+function loadLocalThumbs() { for (const h of S.homes) if (h.thumb && !thumbs[h.id]) { try { const t = localStorage.getItem(LS + '.thumb.' + h.id); if (t && t.startsWith('data:image/')) thumbs[h.id] = t; } catch (e) {} } }
+loadLocalThumbs();
+let userBase = null;
+async function saveThumb(id, data) {
+  if (data) thumbs[id] = data; else delete thumbs[id];
+  try { data ? localStorage.setItem(LS + '.thumb.' + id, data) : localStorage.removeItem(LS + '.thumb.' + id); } catch (e) {}
+  if (db && userBase) { try { const ref = db.doc(userBase + '/thumb-' + id); data ? await ref.set({d: data}) : await ref.delete(); } catch (e) {} }
+}
+async function loadRemoteThumbs() {
+  for (const h of S.homes) if (h.thumb && !thumbs[h.id]) {
+    try { const sn = await db.doc(userBase + '/thumb-' + h.id).get(); const d = sn.exists && sn.data()?.d; if (typeof d === 'string' && d.startsWith('data:image/')) { thumbs[h.id] = d; render(); } } catch (e) {}
+  }
+}
 async function connect() {
   try {
     if (!window.claude?.use) throw 0;
     const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
     const id = d && u ? await u.id() : null;
     if (!id) throw 0;
-    db = d; docRef = d.doc('data/users/' + id + '/state');
+    db = d; userBase = 'data/users/' + id; docRef = d.doc(userBase + '/state');
     const snap = await Promise.race([docRef.get(), new Promise((_, no) => setTimeout(() => no(0), 10000))]);
-    if (snap.exists) { adopt(snap.data()); render(); setSaved('Saved to your private storage.'); }
+    if (snap.exists) { adopt(snap.data()); loadLocalThumbs(); render(); setSaved('Saved to your private storage.'); loadRemoteThumbs(); }
     else { setSaved('Your homes will be saved to your private storage.'); }
     $('storeNote').textContent = 'Your homes are kept in your own private storage for this page, which only you can read. Home Report PDFs are read in your browser and never uploaded.';
   } catch (e) {
@@ -415,9 +467,10 @@ function render() {
   const max = hi || 1;
   $('chart').innerHTML = rows.length ? rows.map(({h, b}) => {
     const w = v => (v / max * 100).toFixed(2) + '%';
-    const aria = `${homeName(h)}: ${fm(b.total)} cash needed. Deposit ${fm(b.dep)}, over valuation ${fm(b.over)}, LBTT ${fm(b.tax)}, other costs ${fm(b.fees)}.`;
+    const aria = `${homeName(h)}: ${fm(b.total)} cash needed${h.hrEst ? ', estimated without the Home Report value' : ''}. Deposit ${fm(b.dep)}, over valuation ${fm(b.over)}, LBTT ${fm(b.tax)}, other costs ${fm(b.fees)}.`;
     return `<button type="button" class="bar" data-sel="${esc(h.id)}" aria-current="${h.id === S.sel}" aria-label="${esc(aria)}">
-      <span class="nm">${esc(homeName(h))}<span>Offers over ${fm(h.ask)} · Home Report ${fm(h.hr)}</span></span>
+      ${pic(picSrc(h))}
+      <span class="nm">${esc(homeName(h))}<span>Offers over ${fm(h.ask)} · ${h.hrEst ? 'Home Report value not added' : 'Home Report ' + fm(h.hr)}</span></span>
       <span class="track"><i class="s-dep" style="width:${w(b.dep)}"></i><i class="s-over" style="width:${w(b.over)}"></i><i class="s-lbtt" style="width:${w(b.tax)}"></i><i class="s-fee" style="width:${w(b.fees)}"></i></span>
       <span class="tot">${fm(b.total)}</span></button>`;
   }).join('') : '<p class="msg">No homes yet. Add one with the form below: you only need the "offers over" price and the Home Report value.</p>';
@@ -434,10 +487,12 @@ function renderStatement() {
   const h = S.homes.find(x => x.id === S.sel), el = $('stmt');
   if (!h) { el.innerHTML = '<h2>Statement of cash needed</h2><p>Add a home to see exactly where the money goes.</p>'; return; }
   const b = breakdown(h, S.scen);
-  const url = /^https:\/\//i.test(h.url) ? `<a href="${esc(h.url)}" target="_blank" rel="noopener">Open listing</a>` : '';
-  const dl = details(h);
-  el.innerHTML = `<h2>${esc(homeName(h))}</h2>
-    <p class="note">${esc(dl)}${dl && url ? ' · ' : ''}${url}</p>
+  const link = httpsOnly(h.url);
+  const dl = details(h), src = picSrc(h);
+  el.innerHTML = `${src ? pic(src, 'hero', 'Listing photo of ' + homeName(h)) : ''}<h2>${esc(homeName(h))}</h2>
+    ${dl ? `<p class="note">${esc(dl)}</p>` : ''}
+    ${link ? `<p><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(link)}" target="_blank" rel="noopener">${isRightmove(link) ? 'View on Rightmove' : 'Open listing'} ↗</a></p>` : ''}
+    ${h.hrEst ? `<p class="msg"><span class="est">Estimate</span> No Home Report value yet, so this assumes it equals the asking price of ${fm(h.ask)}. That is cautious: the real value is often higher, which would lower the cash needed. Edit the home to add it.</p>` : ''}
     <h3 style="margin-top:14px">Likely sale price</h3>
     <div class="range">${SCEN.map(([k, t]) => { const p = salePrice(h, k); return `<div class="${k === S.scen ? 'on' : ''}"><span>${t}</span><b>${fm(p)}</b><span>${p - h.hr > 0 ? fm(p - h.hr) + ' over valuation' : 'At or under valuation'}</span></div>`; }).join('')}</div>
     <table><tbody>
@@ -454,15 +509,29 @@ function renderStatement() {
 }
 function preview() {
   const ask = parseMoney($('fAsk').value), hr = parseMoney($('fHr').value);
-  $('fPreview').textContent = ask > 0 && hr > 0 ? `Cash needed at a typical price: about ${fm(breakdown({ask, hr}, 'typical').total)}.` : '';
+  $('fPreview').textContent = ask > 0 && hr > 0 ? `Cash needed at a typical price: about ${fm(breakdown({ask, hr}, 'typical').total)}.`
+    : ask > 0 ? `No Home Report value yet? We'll assume it equals the asking price (cautious) until you add it: about ${fm(breakdown({ask, hr: ask}, 'typical').total)} at a typical price.` : '';
 }
 function showMsg(text, isErr) { const m = $('fMsg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('err', !!isErr); }
 function fillForm(h) {
-  $('fAsk').value = h.ask ? h.ask.toLocaleString('en-GB') : ''; $('fHr').value = h.hr ? h.hr.toLocaleString('en-GB') : '';
+  $('fAsk').value = h.ask ? h.ask.toLocaleString('en-GB') : ''; $('fHr').value = h.hr && !h.hrEst ? h.hr.toLocaleString('en-GB') : '';
+  if ('img' in h) { $('fImg').value = h.img || ''; formThumb = undefined; showFormPic(thumbs[h.id] || httpsOnly(h.img)); }
   $('fName').value = h.name || ''; $('fUrl').value = h.url || ''; $('fType').value = h.type || ''; $('fBeds').value = h.beds ?? ''; $('fPc').value = h.pc || '';
   preview();
 }
-function resetForm() { editing = null; imported = false; $('form').reset(); $('formTitle').textContent = 'Add a home'; $('fSave').textContent = 'Save home'; $('fCancel').hidden = true; showMsg(''); preview(); }
+function showFormPic(src) { $('fPic').outerHTML = pic(src).replace('class="pic ', 'id="fPic" class="pic '); $('picClear').hidden = !src; }
+async function makeThumb(blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('Not a picture we can read.')); i.src = url; });
+    const scale = Math.min(1, 480 / img.naturalWidth), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function takePicture(blob) { try { formThumb = await makeThumb(blob); showFormPic(formThumb); } catch (e) { showMsg(e.message, true); } }
+function resetForm() { editing = null; imported = false; formThumb = undefined; $('form').reset(); showFormPic(''); $('formTitle').textContent = 'Add a home'; $('fSave').textContent = 'Save home'; $('fCancel').hidden = true; showMsg(''); preview(); }
 function toast(text) { $('toastTxt').textContent = text; $('toast').style.display = 'flex'; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').style.display = 'none'; }, 7000); }
 
 // ---- events ----
@@ -472,9 +541,9 @@ document.addEventListener('click', e => {
   else if (t.dataset.dep) { S.a.dep = +t.dataset.dep; render(); save(); }
   else if (t.dataset.sel) { S.sel = t.dataset.sel; render(); if (matchMedia('(max-width:760px)').matches) $('stmt').scrollIntoView({behavior: 'smooth', block: 'start'}); }
   else if (t.dataset.edit) { const h = S.homes.find(x => x.id === t.dataset.edit); if (!h) return; editing = h.id; fillForm(h); $('formTitle').textContent = 'Edit ' + homeName(h); $('fSave').textContent = 'Save changes'; $('fCancel').hidden = false; showMsg(''); $('fAsk').focus(); }
-  else if (t.dataset.del) { const i = S.homes.findIndex(x => x.id === t.dataset.del); if (i < 0) return; lastDeleted = {h: S.homes[i], i}; S.homes.splice(i, 1); if (editing === lastDeleted.h.id) resetForm(); render(); save(); toast('Deleted ' + homeName(lastDeleted.h) + '.'); }
+  else if (t.dataset.del) { const i = S.homes.findIndex(x => x.id === t.dataset.del); if (i < 0) return; lastDeleted = {h: S.homes[i], i, t: thumbs[S.homes[i].id]}; if (lastDeleted.t) saveThumb(lastDeleted.h.id, null); S.homes.splice(i, 1); if (editing === lastDeleted.h.id) resetForm(); render(); save(); toast('Deleted ' + homeName(lastDeleted.h) + '.'); }
 });
-$('undo').onclick = () => { if (lastDeleted) { S.homes.splice(lastDeleted.i, 0, lastDeleted.h); S.sel = lastDeleted.h.id; lastDeleted = null; render(); save(); } $('toast').style.display = 'none'; };
+$('undo').onclick = () => { if (lastDeleted) { S.homes.splice(lastDeleted.i, 0, lastDeleted.h); if (lastDeleted.t) saveThumb(lastDeleted.h.id, lastDeleted.t); S.sel = lastDeleted.h.id; lastDeleted = null; render(); save(); } $('toast').style.display = 'none'; };
 $('clearEx').onclick = () => { S.homes = S.homes.filter(h => !h.ex); render(); save(); };
 $('depIn').oninput = () => { const v = parseFloat($('depIn').value); if (isFinite(v) && v >= 0 && v <= 60) { S.a.dep = v; render(); save(); } };
 $('ftbTop').onchange = () => { S.a.ftb = $('ftbTop').checked; render(); save(); };
@@ -484,15 +553,20 @@ for (const [id, key] of [['bTyp', 'typ'], ['bComp', 'comp']]) $(id).oninput = ()
 $('resetSet').onclick = () => { S.a = {...DEFAULT_A, dep: S.a.dep, ftb: S.a.ftb}; S.b = {...DEFAULT_B}; render(); save(); };
 $('wipe').onclick = () => { $('wipeAsk').hidden = false; };
 $('wipeNo').onclick = () => { $('wipeAsk').hidden = true; };
-$('wipeYes').onclick = () => { S.homes = []; S.a = {...DEFAULT_A}; S.b = {...DEFAULT_B}; S.scen = 'typical'; $('wipeAsk').hidden = true; resetForm(); render(); save(); };
+$('wipeYes').onclick = () => { for (const id of Object.keys(thumbs)) saveThumb(id, null); S.homes = []; S.a = {...DEFAULT_A}; S.b = {...DEFAULT_B}; S.scen = 'typical'; $('wipeAsk').hidden = true; resetForm(); render(); save(); };
 $('fAsk').oninput = preview; $('fHr').oninput = preview;
 $('fCancel').onclick = resetForm;
 $('form').onsubmit = e => {
   e.preventDefault();
   const ask = parseMoney($('fAsk').value), hr = parseMoney($('fHr').value);
-  if (!(ask > 0) || !(hr > 0)) { showMsg('Enter both the "offers over" price and the Home Report value, for example 195,000.', true); (ask > 0 ? $('fHr') : $('fAsk')).focus(); return; }
-  const beds = $('fBeds').value;
-  const h = {id: editing || uid(), ex: false, name: $('fName').value.trim().slice(0, 120), url: $('fUrl').value.trim().slice(0, 500), ask, hr, type: $('fType').value, beds: beds === '' ? null : +beds, pc: $('fPc').value.trim().toUpperCase().slice(0, 10)};
+  if (!(ask > 0)) { showMsg('Enter the "offers over" price, for example 195,000.', true); $('fAsk').focus(); return; }
+  const rawUrl = $('fUrl').value.trim(), rawImg = $('fImg').value.trim();
+  if (rawUrl && !httpsOnly(rawUrl)) { showMsg('The listing link should start with https://', true); $('fUrl').focus(); return; }
+  if (rawImg && !httpsOnly(rawImg)) { showMsg('The photo address should start with https://', true); $('fImg').focus(); return; }
+  const beds = $('fBeds').value, id = editing || uid();
+  const hasThumb = formThumb === undefined ? !!thumbs[id] : !!formThumb;
+  if (formThumb !== undefined) saveThumb(id, formThumb);
+  const h = {id, ex: false, name: $('fName').value.trim().slice(0, 120), url: httpsOnly(rawUrl).slice(0, 500), img: httpsOnly(rawImg).slice(0, 800), thumb: hasThumb, hrEst: !(hr > 0), ask, hr: hr > 0 ? hr : ask, type: $('fType').value, beds: beds === '' ? null : +beds, pc: $('fPc').value.trim().toUpperCase().slice(0, 10)};
   const i = S.homes.findIndex(x => x.id === h.id);
   if (i >= 0) S.homes[i] = h; else S.homes.push(h);
   S.sel = h.id; resetForm(); render(); save();
@@ -512,6 +586,127 @@ $('pdfIn').onchange = async () => {
     showMsg(`Read from the Home Report: ${[f.hr ? 'valuation ' + fm(f.hr) : 'no valuation found, please type it', f.name ? 'address' : '', f.type ? f.type.toLowerCase() : '', f.beds ? f.beds + ' bedrooms' : ''].filter(Boolean).join(', ')}. Check these against the PDF, then add the "offers over" price from the listing.`);
     $('fAsk').focus();
   } catch (err) { showMsg(err.message || "Couldn't read that PDF. You can type the figures instead.", true); }
+};
+
+// ---- photo input: drop, paste, choose ----
+$('imgIn').onchange = () => { const f = $('imgIn').files[0]; $('imgIn').value = ''; if (f) takePicture(f); };
+$('picClear').onclick = () => { formThumb = null; $('fImg').value = ''; showFormPic(''); };
+$('fImg').oninput = () => { if (!formThumb) showFormPic(httpsOnly($('fImg').value)); };
+const drop = $('drop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])].find(f => f.type.startsWith('image/')); if (f) takePicture(f); else { const u = httpsOnly(e.dataTransfer?.getData('text/uri-list')?.split('\n')[0]); if (u) { $('fImg').value = u; showFormPic(u); } } });
+$('form').addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (f) { e.preventDefault(); takePicture(f); } });
+
+// ---- Rightmove saved-properties import: reads only what the user pastes ----
+const rmId = href => String(href || '').match(/rightmove\.co\.uk\/properties\/(\d{5,})/i)?.[1] || String(href || '').match(/^\/properties\/(\d{5,})/)?.[1];
+function textLines(node) {
+  const out = [], w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) out.push(t); }
+  return out;
+}
+const priceIn = s => { if (/pcm|per month|pw\b|per week/i.test(s)) return null; const m = s.match(/£\s?(\d{1,3}(?:,\d{3})+|\d{5,7})/); return m ? +m[1].replace(/,/g, '') : null; };
+const typeIn = s => { s = s.toLowerCase();
+  if (/semi[- ]detached/.test(s)) return 'Semi-detached house';
+  if (/bungalow/.test(s)) return 'Bungalow';
+  if (/\b(flat|apartment|maisonette|tenement|penthouse)\b/.test(s)) return 'Flat';
+  if (/\bterrace(d)?\b|end of terrace|mews/.test(s)) return 'Terraced house';
+  if (/\bdetached\b/.test(s)) return 'Detached house';
+  return ''; };
+const bedsIn = s => { const m = s.match(/(\d{1,2})\s*(?:-\s*)?bed(room)?s?\b/i); return m ? +m[1] : /\bstudio\b/i.test(s) ? 0 : null; };
+const pcIn = s => { const m = s.match(/\b([A-Z]{1,2}\d[\dA-Z]?)(?:\s?(\d[A-Z]{2}))?\s*$/); return m && /^EH|^[A-Z]{1,2}\d/.test(m[1]) ? (m[2] ? m[1] + ' ' + m[2] : m[1]) : ''; };
+function imgIn(box) {
+  for (const im of box.querySelectorAll('img')) {
+    const cands = [im.getAttribute('src'), im.getAttribute('data-src'), (im.getAttribute('srcset') || '').split(/\s+/)[0]];
+    const u = cands.map(httpsOnly).find(u => u && !/\.svg(\?|$)|logo|icon|sprite|placeholder/i.test(u));
+    if (u) return u;
+  }
+  return '';
+}
+function addressIn(box, lines) {
+  const a = box.querySelector('address'); if (a && a.textContent.trim()) return a.textContent.replace(/\s+/g, ' ').trim();
+  return lines.find(l => l.includes(',') && !/£|bed|added|reduced|save|offers|guide|premium|featured/i.test(l) && l.length >= 8 && l.length <= 120) || '';
+}
+function listingFrom(lines, extra = {}) {
+  const text = lines.join(' \n ');
+  const priceLine = lines.find(l => priceIn(l)) || '';
+  const name = extra.name || '';
+  return {ask: priceIn(priceLine) || 0, name, pc: pcIn(name), beds: bedsIn(text), type: typeIn(text), url: extra.url || '', img: extra.img || '',
+    basis: ((extra.basisText ?? text).match(/offers over|offers in excess of|offers in the region of|fixed price|guide price|offers around/i) || [''])[0]};
+}
+function parseListings(html, text) {
+  const found = [];
+  if (html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const anchors = [...doc.querySelectorAll('a[href]')].filter(a => rmId(a.getAttribute('href')));
+    const seen = new Set();
+    for (const a of anchors) {
+      const id = rmId(a.getAttribute('href')); if (seen.has(id)) continue; seen.add(id);
+      let box = a;
+      while (box.parentElement && box.parentElement !== doc.body) {
+        const ids = new Set([...box.parentElement.querySelectorAll('a[href]')].map(x => rmId(x.getAttribute('href'))).filter(Boolean));
+        if (ids.size > 1) break;
+        box = box.parentElement;
+      }
+      const lines = textLines(box);
+      found.push(listingFrom(lines, {url: 'https://www.rightmove.co.uk/properties/' + id, img: imgIn(box), name: addressIn(box, lines)}));
+    }
+  }
+  if (!found.length && text) {
+    const lines = text.split(/\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    lines.forEach((l, i) => {
+      if (!priceIn(l)) return;
+      let end = i + 1; while (end < lines.length && end < i + 6 && !priceIn(lines[end])) end++;
+      const basisText = (lines[i - 1] || '') + ' ' + l;
+      const win = lines.slice(Math.max(0, i - 3), end);
+      const url = (win.join(' ').match(/https:\/\/www\.rightmove\.co\.uk\/properties\/\d+/) || [''])[0];
+      found.push(listingFrom(win.slice(Math.min(3, i)), {url, basisText, name: addressIn(document.createElement('div'), win.slice(Math.min(3, i)))}));
+    });
+  }
+  return found.filter(x => x.ask >= 10000 && x.ask <= 20000000);
+}
+function showImport(list) {
+  pending_import = list.map(x => ({...x, dup: !!(x.url && S.homes.some(h => h.url === x.url))}));
+  const m = $('impMsg');
+  if (!pending_import.length) {
+    m.hidden = false; m.className = 'msg err';
+    m.textContent = "Couldn't find any homes with a price in what you pasted. Make sure you copy the whole saved-properties page (Cmd+A, then Cmd+C), not just the address bar.";
+    $('impList').innerHTML = ''; $('impActs').hidden = true; return;
+  }
+  m.hidden = false; m.className = 'msg';
+  m.textContent = `Found ${pending_import.length} ${pending_import.length === 1 ? 'home' : 'homes'}. Check them, add Home Report values if you have them, then add them. Without one we assume it equals the asking price.`;
+  $('impList').innerHTML = pending_import.map((x, i) => `<div class="imp">
+      <input type="checkbox" id="imp-${i}" ${x.dup ? '' : 'checked'} aria-label="Add ${esc(x.name || 'this home')}">
+      ${pic(x.img)}
+      <label for="imp-${i}"><strong>${esc(x.name || 'Address not found')}</strong><br><span class="meta">${esc([x.basis ? x.basis[0].toUpperCase() + x.basis.slice(1) : '', fm(x.ask), x.beds === 0 ? 'Studio' : x.beds ? x.beds + ' bed' : '', x.type].filter(Boolean).join(' · '))}${x.dup ? ' · already in your list' : ''}${x.url ? ' · <a href="' + esc(x.url) + '" target="_blank" rel="noopener">View on Rightmove ↗</a>' : ''}</span></label>
+      <span class="hrIn"><label class="lab" for="imp-hr-${i}" style="margin:0 0 2px">Home Report value</label><input id="imp-hr-${i}" inputmode="numeric" placeholder="Optional"></span>
+    </div>`).join('');
+  $('impActs').hidden = false;
+  $('impAdd').textContent = 'Add selected homes';
+}
+$('impBox').addEventListener('paste', e => {
+  const html = e.clipboardData?.getData('text/html') || '', text = e.clipboardData?.getData('text/plain') || '';
+  e.preventDefault();
+  $('impBox').value = '';
+  $('impBox').placeholder = 'Pasted. Paste again to replace.';
+  showImport(parseListings(html, text));
+});
+$('impBox').addEventListener('change', () => { const t = $('impBox').value; if (t.trim()) { showImport(parseListings('', t)); $('impBox').value = ''; } });
+function clearImport() { pending_import = []; $('impList').innerHTML = ''; $('impActs').hidden = true; $('impMsg').hidden = true; $('impBox').placeholder = 'Click here and press Cmd+V'; }
+$('impCancel').onclick = clearImport;
+$('impAdd').onclick = () => {
+  let n = 0, first = null;
+  pending_import.forEach((x, i) => {
+    if (!$('imp-' + i)?.checked) return;
+    const hr = parseMoney($('imp-hr-' + i).value);
+    const h = {id: (x.url && rmId(x.url) ? 'rm' + rmId(x.url) : uid()), ex: false, name: x.name.slice(0, 120), url: httpsOnly(x.url), img: httpsOnly(x.img), thumb: false, hrEst: !(hr > 0), ask: x.ask, hr: hr > 0 ? hr : x.ask, type: x.type, beds: x.beds, pc: x.pc};
+    const j = S.homes.findIndex(y => y.id === h.id || (h.url && y.url === h.url));
+    if (j >= 0) { h.id = S.homes[j].id; h.thumb = S.homes[j].thumb; if (!(hr > 0) && !S.homes[j].hrEst) { h.hr = S.homes[j].hr; h.hrEst = false; } S.homes[j] = h; } else S.homes.push(h);
+    n++; first = first || h.id;
+  });
+  if (!n) { $('impMsg').textContent = 'Tick at least one home to add.'; return; }
+  S.sel = first; clearImport(); render(); save();
+  toast(`Added ${n} ${n === 1 ? 'home' : 'homes'} from Rightmove.`);
 };
 
 $('gl').innerHTML = GLOSSARY.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('');

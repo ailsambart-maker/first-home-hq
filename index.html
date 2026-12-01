@@ -77,7 +77,7 @@ input,select{font:16px "Source Sans 3",system-ui,sans-serif;min-height:44px;padd
 .stmt td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;padding-left:14px}
 .stmt td small{display:block;color:var(--mute);font-size:14px;line-height:1.4;margin-top:2px}
 .stmt tr.total td{border-bottom:3px double var(--ink);font:800 20px Archivo,system-ui,sans-serif}
-.range{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.range{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:14px 0}
 .range div{background:var(--bg);border-radius:8px;padding:10px;border:1.5px solid var(--line)}
 .range b{display:block;font:800 19px Archivo,system-ui,sans-serif;white-space:nowrap}
 .range span{font-size:14px;color:var(--mute)}
@@ -110,6 +110,22 @@ textarea:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
 .imp{display:grid;grid-template-columns:auto 56px minmax(0,1fr) minmax(10em,13em);gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .imp input[type=checkbox]{width:22px;height:22px;min-height:0}
 .imp .meta{font-size:14px;color:var(--mute)}
+.score{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;align-items:center;margin:14px 0 6px}
+.score b{font:800 34px Archivo,system-ui,sans-serif;line-height:1}
+.meter{height:12px;border-radius:99px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--slate)}
+:root[data-theme=dark] .meter i{background:var(--sand)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .meter i{background:var(--sand)}}
+.factors{list-style:none;padding:0;margin:8px 0 0;font-size:15px}
+.factors li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.factors li span:first-child{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.factors small{display:block;color:var(--mute);font-size:13.5px}
+.pred{background:var(--bg);border:2px solid var(--sand);border-radius:10px;padding:12px 14px;margin:12px 0}
+.pred b{font:800 22px Archivo,system-ui,sans-serif;white-space:nowrap}
+fieldset{border:1.5px solid var(--line);border-radius:10px;padding:12px;margin:0}
+legend{font-weight:700;padding:0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:4px 16px}
+.badge{display:inline-block;font-size:13px;font-weight:700;padding:0 7px;border-radius:99px;border:1.5px solid var(--sand);margin-left:6px;white-space:nowrap}
 .est{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--sandpale);color:var(--ink)}
 @media(max-width:760px){.top .wrap,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:56px minmax(0,1fr) max-content}.imp{grid-template-columns:auto 56px minmax(0,1fr)}.imp .hrIn{grid-column:1/-1}.bar .track{grid-column:1/-1;grid-row:2}}
 @media(max-width:600px){table{font-size:14px}.range{grid-template-columns:minmax(0,1fr)}}
@@ -183,6 +199,23 @@ textarea:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
           <div><label class="lab" for="fBeds">Bedrooms</label><select id="fBeds"><option value="">Not set</option><option value="0">Studio</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
           <div><label class="lab" for="fPc">Postcode</label><input id="fPc" autocomplete="off" placeholder="e.g. EH6"></div>
         </div>
+        <fieldset>
+          <legend>What affects demand (optional)</legend>
+          <p class="note" style="margin-top:0">These feed the desirability score and predicted sale price. Leave anything you don't know as "Not known".</p>
+          <div class="row2">
+            <div><label class="lab" for="fArea">Area demand</label><select id="fArea"><option value="">Suggest from postcode</option><option value="high">High</option><option value="avg">Average</option><option value="low">Lower</option></select></div>
+            <div><label class="lab" for="fCond">Condition</label><select id="fCond"><option value="">Not known</option><option value="renovated">Recently renovated</option><option value="good">Good</option><option value="needs-work">Needs work (Home Report category 2 or 3 repairs)</option></select></div>
+            <div><label class="lab" for="fGarden">Garden</label><select id="fGarden"><option value="">Not known</option><option value="yes">Private garden</option><option value="shared">Shared garden</option><option value="no">No garden</option></select></div>
+            <div><label class="lab" for="fParking">Parking</label><select id="fParking"><option value="">Not known</option><option value="yes">Private or allocated</option><option value="no">On-street only</option></select></div>
+            <div><label class="lab" for="fEpc">Energy rating (EPC)</label><select id="fEpc"><option value="">Not known</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
+            <div><label class="lab" for="fFloor">Floor (flats)</label><select id="fFloor"><option value="">Not known</option><option value="ground">Ground floor or main door</option><option value="middle">Middle floor</option><option value="top-lift">Top floor with lift</option><option value="top-no-lift">Top floor, no lift</option></select></div>
+            <div><label class="lab" for="fListed">Date first listed</label><input id="fListed" type="date"></div>
+          </div>
+          <div class="chips" style="margin-top:8px">
+            <label class="chk"><input id="fClosing" type="checkbox"> Closing date set</label>
+            <label class="chk"><input id="fReduced" type="checkbox"> Price has been reduced</label>
+          </div>
+        </fieldset>
         <div id="fMsg" class="msg" hidden></div>
         <div class="acts">
           <button class="primary" type="submit" id="fSave">Save home</button>
@@ -220,6 +253,17 @@ textarea:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
   </div>
 </section>
 
+<section class="band" aria-labelledby="accTitle">
+  <div class="wrap">
+    <h2 id="accTitle">How accurate are the predictions?</h2>
+    <p class="note">When a home you're tracking sells, open it and record the sale price. Each sale is checked against the range predicted at the time. Sold homes leave your shortlist and cash target.</p>
+    <div id="acc"></div>
+    <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center">How the score and prediction work</summary>
+      <div id="howModel" class="note" style="max-width:70ch"></div>
+    </details>
+  </div>
+</section>
+
 <section class="band alt" aria-labelledby="glTitle">
   <div class="wrap">
     <h2 id="glTitle">Words you'll meet</h2>
@@ -250,11 +294,71 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 const DEFAULT_A = {dep: 10, lbtt: true, ftb: true, sol: 1500, mort: 500, move: 750};
 const DEFAULT_B = {typ: 103.5, comp: 110};
-const SCEN = [['value', 'At Home Report value'], ['typical', 'Typical'], ['competitive', 'Competitive']];
+const SCEN = [['value', 'At Home Report value'], ['typical', 'Typical'], ['pred', 'Predicted'], ['competitive', 'Competitive']];
+// ---- Desirability model: a hand-set formula, not trained on sales. Every factor says whether it rests on published data or judgement. ----
+const MODEL = {
+  base: {flat: 102.5, house: 103.1, any: 102.6},   // ESPC, Edinburgh, June–August 2026: flats 102.5%, houses 103.1%, all 102.6%
+  perPoint: 0.12,                                   // percentage points of Home Report value per score point away from 50
+  width: {known: 2.5, unknown: 3.5},                // half-width of the predicted range, in percentage points
+  floor: 95, ceiling: 125,
+};
+const AREA_EVIDENCE = {   // ESPC House Price Report, August 2026 (June–August 2026)
+  EH5: 'Trinity homes sold for 104.1% of Home Report value on average (ESPC)',
+  EH6: 'Leith and The Shore 2-bed flats sold in about 15 days (ESPC)',
+  EH7: 'Meadowbank 1-bed flats sold in about 11 days (ESPC)',
+  EH10: 'Bruntsfield homes sold in about 15–16 days (ESPC)',
+  EH11: 'Polwarth homes sold in about 15–16 days (ESPC)',
+};
+const district = h => ((h.pc || '') + ' ' + (h.name || '')).toUpperCase().match(/\b(EH\d{1,2})\b/)?.[1] || '';
+const daysSince = iso => { const d = iso ? new Date(iso + 'T00:00:00') : null; return d && !isNaN(d) ? Math.max(0, Math.floor((Date.now() - d) / 864e5)) : null; };
+function predict(h) {
+  const f = h.f || {}, out = [];
+  const add = (pts, label, why) => { if (pts) out.push({pts, label, why}); };
+  const isFlat = h.type === 'Flat', isHouse = h.type && h.type !== 'Flat' && h.type !== 'Other';
+  const base = isFlat ? MODEL.base.flat : isHouse ? MODEL.base.house : MODEL.base.any;
+  const baseWhy = isFlat ? 'Edinburgh flats: 102.5% of Home Report value (ESPC, Jun–Aug 2026)' : isHouse ? 'Edinburgh houses: 103.1% of Home Report value (ESPC, Jun–Aug 2026)' : 'All Edinburgh homes: 102.6% of Home Report value (ESPC, Jun–Aug 2026)';
+  const d = district(h), area = f.area || (AREA_EVIDENCE[d] ? 'high' : '');
+  if (area === 'high') add(10, `High-demand area${d ? ' (' + d + ')' : ''}`, f.area ? 'You set this.' : AREA_EVIDENCE[d] + '. Suggested from the postcode; change it in Edit.');
+  if (area === 'low') add(-8, 'Lower-demand area', 'You set this.');
+  if (h.ask < 200000) add(8, 'Under £200,000', 'Judgement: the busiest price band for first-time buyers.');
+  else if (h.ask < 275000) add(5, '£200,000 to £275,000', 'Judgement: still within reach of many first-time buyers.');
+  else if (h.ask >= 400000) add(-3, '£400,000 or more', 'Judgement: fewer buyers at this price.');
+  if (isFlat && h.beds === 2) add(3, '2-bedroom flat', 'Judgement: the most sought-after first-home type.');
+  if (h.beds === 0) add(-3, 'Studio', 'Judgement: a smaller pool of buyers.');
+  if (f.cond === 'renovated') add(4, 'Recently renovated', 'Judgement: move-in-ready homes draw more bidders.');
+  if (f.cond === 'needs-work') add(-8, 'Needs work', 'Judgement: repairs put buyers off and lenders may hold back money.');
+  if (f.garden === 'yes') add(4, 'Private garden', 'Judgement.');
+  if (f.garden === 'shared') add(2, 'Shared garden', 'Judgement.');
+  if (f.garden === 'no' && isHouse) add(-2, 'House without a garden', 'Judgement.');
+  if (f.parking === 'yes') add(3, 'Private parking', 'Judgement.');
+  if (/[ABC]/.test(f.epc || '')) add(2, 'Energy rating ' + f.epc, 'Judgement: lower bills.');
+  if (/[FG]/.test(f.epc || '')) add(-3, 'Energy rating ' + f.epc, 'Judgement: higher bills and upgrade costs.');
+  if (f.floor === 'top-no-lift') add(-2, 'Top floor, no lift', 'Judgement.');
+  if (f.closing) add(12, 'Closing date set', 'About 23% of Edinburgh sales went to a closing date (ESPC, Jun–Aug 2026). It means several buyers are interested.');
+  const days = daysSince(f.listed);
+  if (days !== null) {
+    if (days < 14) add(3, `Listed ${days} days ago`, 'Edinburgh homes took a median 21 days to go under offer (ESPC).');
+    else if (days > 60) add(-10, `Listed ${days} days ago`, 'Well past the 21-day Edinburgh median (ESPC): demand looks weak.');
+    else if (days > 28) add(-5, `Listed ${days} days ago`, 'Slower than the 21-day Edinburgh median (ESPC).');
+  }
+  if (f.reduced) add(-10, 'Price reduced', 'Judgement: a reduction signals weak demand.');
+  if (!h.hrEst && h.hr > 0) {
+    if (h.ask <= h.hr * 0.92) add(4, 'Asking price well below Home Report value', 'Judgement: priced to attract bids.');
+    else if (h.ask >= h.hr) add(-4, 'Asking price at or above Home Report value', 'Judgement: less room to bid up.');
+  }
+  const known = ['cond', 'garden', 'parking', 'epc', 'listed'].filter(k => f[k]).length + (f.closing ? 1 : 0);
+  const score = Math.max(0, Math.min(100, 50 + out.reduce((a, x) => a + x.pts, 0)));
+  const centre = base + (score - 50) * MODEL.perPoint;
+  const half = known >= 3 ? MODEL.width.known : MODEL.width.unknown;
+  const lo = Math.max(MODEL.floor, centre - half), hi = Math.min(MODEL.ceiling, centre + half);
+  const price = p => Math.max(h.ask, Math.round(h.hr * p / 100 / 500) * 500);
+  return {score, factors: out.sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts)), base, baseWhy, centre, lo, hi, known, low: price(lo), mid: price(centre), high: price(hi)};
+}
+const fmtPct = n => (Math.round(n * 10) / 10).toFixed(1) + '%';
 const EXAMPLES = [
-  {id: 'ex1', ex: true, name: 'Leith Walk tenement flat', url: '', ask: 195000, hr: 205000, type: 'Flat', beds: 2, pc: 'EH6'},
-  {id: 'ex2', ex: true, name: 'Marchmont 1-bed', url: '', ask: 225000, hr: 230000, type: 'Flat', beds: 1, pc: 'EH9'},
-  {id: 'ex3', ex: true, name: 'Portobello terrace', url: '', ask: 310000, hr: 325000, type: 'Terraced house', beds: 3, pc: 'EH15'},
+  {id: 'ex1', ex: true, name: 'Leith Walk tenement flat', url: '', ask: 195000, hr: 205000, type: 'Flat', beds: 2, pc: 'EH6', f: {garden: 'shared', epc: 'C'}},
+  {id: 'ex2', ex: true, name: 'Marchmont 1-bed', url: '', ask: 225000, hr: 230000, type: 'Flat', beds: 1, pc: 'EH9', f: {cond: 'renovated', floor: 'top-no-lift'}},
+  {id: 'ex3', ex: true, name: 'Portobello terrace', url: '', ask: 310000, hr: 325000, type: 'Terraced house', beds: 3, pc: 'EH15', f: {garden: 'yes', epc: 'D', closing: true}},
 ];
 const GLOSSARY = [
   ['Offers over', 'How most Scottish homes are advertised. "Offers over £200,000" means the seller wants at least that; most sell for more.'],
@@ -283,6 +387,7 @@ function lbtt(p, ftb) {
 }
 const pctFor = s => s === 'value' ? 100 : s === 'typical' ? S.b.typ : S.b.comp;
 function salePrice(h, s) {
+  if (s === 'pred') return predict(h).mid;
   const raw = s === 'value' ? h.hr : Math.round(h.hr * pctFor(s) / 100 / 500) * 500;
   return Math.max(h.ask, raw);
 }
@@ -397,9 +502,20 @@ async function flush() {
   writing = false;
   if (pending) { pending = false; flush(); }
 }
+function cleanF(f) {
+  if (!f || typeof f !== 'object') return {};
+  const pick = (v, ok) => ok.includes(v) ? v : '';
+  return {area: pick(f.area, ['high', 'avg', 'low']), cond: pick(f.cond, ['renovated', 'good', 'needs-work']), garden: pick(f.garden, ['yes', 'shared', 'no']),
+    parking: pick(f.parking, ['yes', 'no']), epc: pick(f.epc, ['A', 'B', 'C', 'D', 'E', 'F', 'G']), floor: pick(f.floor, ['ground', 'middle', 'top-lift', 'top-no-lift']),
+    listed: /^\d{4}-\d{2}-\d{2}$/.test(f.listed || '') ? f.listed : '', closing: !!f.closing, reduced: !!f.reduced};
+}
+function cleanSold(x) {
+  if (!x || !(+x.price > 0)) return null;
+  return {price: +x.price, date: String(x.date || '').slice(0, 10), lo: +x.lo, hi: +x.hi, centre: +x.centre, score: +x.score, hrKnown: !!x.hrKnown};
+}
 function adopt(d) {
   if (!d || !Array.isArray(d.homes)) return;
-  S.homes = d.homes.filter(h => h && h.ask > 0 && h.hr > 0).map(h => ({id: String(h.id || uid()).replace(/[^\w-]/g, '').slice(0, 40) || uid(), ex: !!h.ex, name: String(h.name || ''), url: httpsOnly(h.url), img: httpsOnly(h.img), thumb: !!h.thumb, hrEst: !!h.hrEst, ask: +h.ask, hr: +h.hr, type: String(h.type || ''), beds: h.beds === '' || h.beds == null ? null : +h.beds, pc: String(h.pc || '')}));
+  S.homes = d.homes.filter(h => h && h.ask > 0 && h.hr > 0).map(h => ({id: String(h.id || uid()).replace(/[^\w-]/g, '').slice(0, 40) || uid(), ex: !!h.ex, name: String(h.name || ''), url: httpsOnly(h.url), img: httpsOnly(h.img), thumb: !!h.thumb, hrEst: !!h.hrEst, ask: +h.ask, hr: +h.hr, type: String(h.type || ''), beds: h.beds === '' || h.beds == null ? null : +h.beds, pc: String(h.pc || ''), f: cleanF(h.f), sold: cleanSold(h.sold)}));
   S.a = {...DEFAULT_A, ...(d.a || {})};
   S.b = {...DEFAULT_B, ...(d.b || {})};
   if (SCEN.some(s => s[0] === d.scen)) S.scen = d.scen;
@@ -439,7 +555,7 @@ async function connect() {
 
 // ---- rendering ----
 function render() {
-  const s = S.scen, homes = S.homes;
+  const s = S.scen, homes = S.homes.filter(h => !h.sold);
   const rows = homes.map(h => ({h, b: breakdown(h, s)})).sort((x, y) => x.b.total - y.b.total);
   if (!rows.find(r => r.h.id === S.sel)) S.sel = rows[0]?.h.id || null;
   const lo = rows[0]?.b.total, hi = rows[rows.length - 1]?.b.total;
@@ -452,8 +568,8 @@ function render() {
   } else {
     $('target').innerHTML = lo === hi ? `<span class="n">${esc(fm(hi))}</span>` : `<span class="n">${esc(fm(lo))}</span> <small>to</small> <span class="n">${esc(fm(hi))}</span>`;
     $('targetText').textContent = rows.length === 1
-      ? `To buy ${homeName(rows[0].h)} at ${s === 'value' ? 'its Home Report value' : 'a ' + label + ' price'}: a ${dep} deposit, any amount over valuation, and purchase costs.`
-      : `To buy any of your ${rows.length} homes at ${s === 'value' ? 'their Home Report value' : 'a ' + label + ' price'}, save ${fm(hi)}. That covers a ${dep} deposit, any amount over valuation and purchase costs.`;
+      ? `To buy ${homeName(rows[0].h)} at ${s === 'value' ? 'its Home Report value' : s === 'pred' ? 'its predicted price' : 'a ' + label + ' price'}: a ${dep} deposit, any amount over valuation, and purchase costs.`
+      : `To buy any of your ${rows.length} homes at ${s === 'value' ? 'their Home Report value' : s === 'pred' ? 'their predicted prices' : 'a ' + label + ' price'}, save ${fm(hi)}. That covers a ${dep} deposit, any amount over valuation and purchase costs.`;
     const comp = Math.max(...homes.map(h => breakdown(h, 'competitive').total));
     $('compText').textContent = s === 'competitive' ? '' : `If there's a lot of competition, plan for up to ${fm(comp)}.`;
   }
@@ -463,22 +579,23 @@ function render() {
   $('ftbTop').checked = S.a.ftb;
   $('exBanner').hidden = !homes.some(h => h.ex);
 
-  $('chartNote').textContent = rows.length ? `Least cash first, at ${s === 'value' ? 'Home Report value' : `a ${label} price (${pct(pctFor(s))} of Home Report value)`}. Select a home to see its statement.` : '';
+  $('chartNote').textContent = rows.length ? `Least cash first, at ${s === 'value' ? 'Home Report value' : s === 'pred' ? "each home's predicted price, from its desirability score" : `a ${label} price (${pct(pctFor(s))} of Home Report value)`}. Select a home to see its statement.` : '';
   const max = hi || 1;
   $('chart').innerHTML = rows.length ? rows.map(({h, b}) => {
     const w = v => (v / max * 100).toFixed(2) + '%';
-    const aria = `${homeName(h)}: ${fm(b.total)} cash needed${h.hrEst ? ', estimated without the Home Report value' : ''}. Deposit ${fm(b.dep)}, over valuation ${fm(b.over)}, LBTT ${fm(b.tax)}, other costs ${fm(b.fees)}.`;
+    const aria = `${homeName(h)}, desirability ${predict(h).score} out of 100: ${fm(b.total)} cash needed${h.hrEst ? ', estimated without the Home Report value' : ''}. Deposit ${fm(b.dep)}, over valuation ${fm(b.over)}, LBTT ${fm(b.tax)}, other costs ${fm(b.fees)}.`;
     return `<button type="button" class="bar" data-sel="${esc(h.id)}" aria-current="${h.id === S.sel}" aria-label="${esc(aria)}">
       ${pic(picSrc(h))}
-      <span class="nm">${esc(homeName(h))}<span>Offers over ${fm(h.ask)} · ${h.hrEst ? 'Home Report value not added' : 'Home Report ' + fm(h.hr)}</span></span>
+      <span class="nm">${esc(homeName(h))}<span class="badge" aria-hidden="true">${predict(h).score}</span><span>Offers over ${fm(h.ask)} · ${h.hrEst ? 'Home Report value not added' : 'Home Report ' + fm(h.hr)}</span></span>
       <span class="track"><i class="s-dep" style="width:${w(b.dep)}"></i><i class="s-over" style="width:${w(b.over)}"></i><i class="s-lbtt" style="width:${w(b.tax)}"></i><i class="s-fee" style="width:${w(b.fees)}"></i></span>
       <span class="tot">${fm(b.total)}</span></button>`;
   }).join('') : '<p class="msg">No homes yet. Add one with the form below: you only need the "offers over" price and the Home Report value.</p>';
 
   renderStatement();
-  $('cmpNote').textContent = rows.length ? `At ${s === 'value' ? 'Home Report value' : 'a ' + label + ' price'}, least cash first. Change the scenario at the top.` : 'Add homes to compare them.';
-  $('cmp').innerHTML = rows.length ? `<thead><tr><th scope="col">Home</th><th scope="col">Sale price</th><th scope="col">Over valuation</th><th scope="col">Deposit</th><th scope="col">LBTT</th><th scope="col">Other costs</th><th scope="col">Cash needed</th></tr></thead><tbody>` +
-    rows.map(({h, b}) => `<tr><td>${esc(homeName(h))}</td><td>${fm(b.price)}</td><td>${fm(b.over)}</td><td>${fm(b.dep)}</td><td>${fm(b.tax)}</td><td>${fm(b.fees)}</td><td>${fm(b.total)}</td></tr>`).join('') + '</tbody>' : '';
+  $('cmpNote').textContent = rows.length ? `At ${s === 'value' ? 'Home Report value' : s === 'pred' ? 'predicted prices' : 'a ' + label + ' price'}, least cash first. Change the scenario at the top.` : 'Add homes to compare them.';
+  $('cmp').innerHTML = rows.length ? `<thead><tr><th scope="col">Home</th><th scope="col">Score</th><th scope="col">Predicted, % of HR</th><th scope="col">Sale price</th><th scope="col">Over valuation</th><th scope="col">Deposit</th><th scope="col">LBTT</th><th scope="col">Other costs</th><th scope="col">Cash needed</th></tr></thead><tbody>` +
+    rows.map(({h, b}) => { const pr = predict(h); return `<tr><td>${esc(homeName(h))}</td><td>${pr.score}</td><td>${fmtPct(pr.lo)}–${fmtPct(pr.hi)}</td><td>${fm(b.price)}</td><td>${fm(b.over)}</td><td>${fm(b.dep)}</td><td>${fm(b.tax)}</td><td>${fm(b.fees)}</td><td>${fm(b.total)}</td></tr>`; }).join('') + '</tbody>' : '';
+  renderAccuracy();
   for (const [id, v] of [['cSol', S.a.sol], ['cMort', S.a.mort], ['cMove', S.a.move], ['bTyp', S.b.typ], ['bComp', S.b.comp]]) if (document.activeElement !== $(id)) $(id).value = v;
   $('cLbtt').checked = S.a.lbtt;
   preview();
@@ -493,6 +610,7 @@ function renderStatement() {
     ${dl ? `<p class="note">${esc(dl)}</p>` : ''}
     ${link ? `<p><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(link)}" target="_blank" rel="noopener">${isRightmove(link) ? 'View on Rightmove' : 'Open listing'} ↗</a></p>` : ''}
     ${h.hrEst ? `<p class="msg"><span class="est">Estimate</span> No Home Report value yet, so this assumes it equals the asking price of ${fm(h.ask)}. That is cautious: the real value is often higher, which would lower the cash needed. Edit the home to add it.</p>` : ''}
+    ${scorePanel(h)}
     <h3 style="margin-top:14px">Likely sale price</h3>
     <div class="range">${SCEN.map(([k, t]) => { const p = salePrice(h, k); return `<div class="${k === S.scen ? 'on' : ''}"><span>${t}</span><b>${fm(p)}</b><span>${p - h.hr > 0 ? fm(p - h.hr) + ' over valuation' : 'At or under valuation'}</span></div>`; }).join('')}</div>
     <table><tbody>
@@ -505,7 +623,40 @@ function renderStatement() {
       <tr class="total"><td>Cash needed</td><td>${fm(b.total)}</td></tr>
     </tbody></table>
     <p class="note">Sale price ${fm(b.price)} minus a mortgage of ${fm(b.loan)}, plus ${fm(b.tax + b.fees)} of purchase costs.</p>
-    <div class="acts"><button type="button" data-edit="${esc(h.id)}">Edit home</button><button type="button" class="danger" data-del="${esc(h.id)}">Delete home</button></div>`;
+    <div class="acts"><button type="button" data-edit="${esc(h.id)}">Edit home</button><button type="button" class="danger" data-del="${esc(h.id)}">Delete home</button></div>
+    <div class="row2" style="margin-top:16px;align-items:end"><div><label class="lab" for="soldIn">Has it sold? Sale price</label><input id="soldIn" inputmode="numeric" placeholder="e.g. 221,000"></div><div><label class="lab" for="soldDate">Date</label><input id="soldDate" type="date"></div><button type="button" data-sold="${esc(h.id)}">Record sale</button></div>`;
+}
+function scorePanel(h) {
+  const pr = predict(h);
+  const over = v => v - h.hr > 0 ? fm(v - h.hr) + ' over' : 'at or under';
+  return `<div class="score" role="img" aria-label="Desirability ${pr.score} out of 100"><b>${pr.score}</b><div><div style="font-weight:700">Desirability score, out of 100</div><div class="meter"><i style="width:${pr.score}%"></i></div></div></div>
+    <div class="pred"><div>Predicted sale price</div><b>${fm(pr.low)} to ${fm(pr.high)}</b>
+      <div class="note" style="margin:4px 0 0">${fmtPct(pr.lo)} to ${fmtPct(pr.hi)} of Home Report value: ${over(pr.low)} to ${over(pr.high)}${pr.known < 3 ? '. Wide range: add more details in Edit to narrow it' : ''}.${h.hrEst ? ' Uses the asking price in place of the missing Home Report value.' : ''}</div>
+      <div class="note" style="margin:6px 0 0"><span class="est">Estimate</span> From a hand-set formula, not yet checked against real sales. See "How accurate are the predictions?" below.</div></div>
+    <details><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Why ${pr.score}? See what moved the score</summary>
+      <ul class="factors"><li><span>50</span><span>Starting point: an average Edinburgh home<small>${esc(pr.baseWhy)}</small></span></li>
+      ${pr.factors.map(x => `<li><span>${x.pts > 0 ? '+' : '−'}${Math.abs(x.pts)}</span><span>${esc(x.label)}<small>${esc(x.why)}</small></span></li>`).join('')}
+      ${pr.factors.length ? '' : '<li><span></span><span>No details yet beyond price and type. Edit the home to add condition, garden, closing date and so on.</span></li>'}</ul></details>`;
+}
+function renderAccuracy() {
+  const sold = S.homes.filter(h => h.sold), el = $('acc');
+  if (!sold.length) { el.innerHTML = '<p class="msg">No sales recorded yet. Your PRD aims for the actual price to land inside the predicted range at least 70% of the time.</p>'; }
+  else {
+    const judged = sold.filter(h => h.sold.hrKnown);
+    const rowsA = sold.map(h => { const x = h.sold, p = x.price / h.hr * 100, inside = p >= x.lo - 0.05 && p <= x.hi + 0.05;
+      return {h, x, p, inside, err: p - x.centre}; });
+    const j = rowsA.filter(r => r.x.hrKnown), hits = j.filter(r => r.inside).length;
+    const bias = j.length ? j.reduce((a, r) => a + r.err, 0) / j.length : 0;
+    el.innerHTML = `<p style="font-size:18px"><strong>${j.length ? `${hits} of ${j.length} sales (${Math.round(hits / j.length * 100)}%) landed inside the predicted range.` : 'No sales with a known Home Report value yet.'}</strong>
+      ${j.length ? ` On average homes sold ${Math.abs(bias).toFixed(1)} percentage points ${bias >= 0 ? 'above' : 'below'} the middle of the prediction.` : ''}
+      ${j.length < 20 ? ` With ${j.length} ${j.length === 1 ? 'sale' : 'sales'} this tells you little yet: about 20 to 30 are needed before the weights can be tuned to your results.` : ' That is enough to start tuning the weights to your results.'}</p>
+      <div class="scroll"><table class="cmp"><thead><tr><th scope="col">Home</th><th scope="col">Sold</th><th scope="col">% of HR</th><th scope="col">Predicted</th><th scope="col">Result</th><th scope="col"></th></tr></thead><tbody>
+      ${rowsA.map(r => `<tr><td>${esc(homeName(r.h))}</td><td>${fm(r.x.price)}</td><td>${r.x.hrKnown ? fmtPct(r.p) : 'HR value unknown'}</td><td>${fmtPct(r.x.lo)}–${fmtPct(r.x.hi)}</td><td>${!r.x.hrKnown ? 'Not counted' : r.inside ? 'Inside' : r.p > r.x.hi ? 'Above range' : 'Below range'}</td><td><button type="button" class="link" data-unsold="${esc(r.h.id)}">Undo</button></td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+  $('howModel').innerHTML = `<p>Every home starts at a score of 50. Each detail you know adds or takes away points, and the list under each score says whether a factor rests on published data (ESPC's Edinburgh House Price Report for June to August 2026) or on judgement.</p>
+    <p>The predicted percentage starts from ESPC's Edinburgh average (${MODEL.base.flat}% for flats, ${MODEL.base.house}% for houses) and moves ${MODEL.perPoint} percentage points for each score point above or below 50. So a score of 75 adds 3 points and a score of 25 takes 3 away. The range is ±${MODEL.width.known} points when at least three details are known, otherwise ±${MODEL.width.unknown}. A predicted price is never below the asking price.</p>
+    <p>Areas marked high-demand are the Edinburgh postcodes ESPC singled out for fast sales or high premiums: ${Object.keys(AREA_EVIDENCE).join(', ')}. ESPC doesn't publish a figure for every area, so other postcodes start as average. You can set any home's area yourself.</p>`;
 }
 function preview() {
   const ask = parseMoney($('fAsk').value), hr = parseMoney($('fHr').value);
@@ -516,6 +667,7 @@ function showMsg(text, isErr) { const m = $('fMsg'); m.hidden = !text; m.textCon
 function fillForm(h) {
   $('fAsk').value = h.ask ? h.ask.toLocaleString('en-GB') : ''; $('fHr').value = h.hr && !h.hrEst ? h.hr.toLocaleString('en-GB') : '';
   if ('img' in h) { $('fImg').value = h.img || ''; formThumb = undefined; showFormPic(thumbs[h.id] || httpsOnly(h.img)); }
+  if ('f' in h) { const f = h.f || {}; $('fArea').value = f.area || ''; $('fCond').value = f.cond || ''; $('fGarden').value = f.garden || ''; $('fParking').value = f.parking || ''; $('fEpc').value = f.epc || ''; $('fFloor').value = f.floor || ''; $('fListed').value = f.listed || ''; $('fClosing').checked = !!f.closing; $('fReduced').checked = !!f.reduced; }
   $('fName').value = h.name || ''; $('fUrl').value = h.url || ''; $('fType').value = h.type || ''; $('fBeds').value = h.beds ?? ''; $('fPc').value = h.pc || '';
   preview();
 }
@@ -540,7 +692,18 @@ document.addEventListener('click', e => {
   if (t.dataset.scen) { S.scen = t.dataset.scen; render(); save(); }
   else if (t.dataset.dep) { S.a.dep = +t.dataset.dep; render(); save(); }
   else if (t.dataset.sel) { S.sel = t.dataset.sel; render(); if (matchMedia('(max-width:760px)').matches) $('stmt').scrollIntoView({behavior: 'smooth', block: 'start'}); }
-  else if (t.dataset.edit) { const h = S.homes.find(x => x.id === t.dataset.edit); if (!h) return; editing = h.id; fillForm(h); $('formTitle').textContent = 'Edit ' + homeName(h); $('fSave').textContent = 'Save changes'; $('fCancel').hidden = false; showMsg(''); $('fAsk').focus(); }
+  else if (t.dataset.sold) {
+    const h = S.homes.find(x => x.id === t.dataset.sold), price = parseMoney($('soldIn').value);
+    if (!h) return;
+    if (!(price > 0)) { $('soldIn').focus(); $('soldIn').setAttribute('aria-invalid', 'true'); $('soldIn').placeholder = 'Enter the sale price'; return; }
+    const pr = predict(h);
+    h.sold = {price, date: $('soldDate').value || new Date().toISOString().slice(0, 10), lo: pr.lo, hi: pr.hi, centre: pr.centre, score: pr.score, hrKnown: !h.hrEst};
+    S.sel = null; render(); save();
+    const p = price / h.hr * 100;
+    toast(`Recorded: ${homeName(h)} sold for ${fm(price)}${h.hrEst ? '.' : ` (${fmtPct(p)} of Home Report value, ${p >= pr.lo - 0.05 && p <= pr.hi + 0.05 ? 'inside' : 'outside'} the predicted range).`}`);
+  }
+  else if (t.dataset.unsold) { const h = S.homes.find(x => x.id === t.dataset.unsold); if (h) { h.sold = null; S.sel = h.id; render(); save(); } }
+  else if (t.dataset.edit) { const h = S.homes.find(x => x.id === t.dataset.edit); if (!h) return; editing = h.id; fillForm({f: {}, img: '', ...h}); $('formTitle').textContent = 'Edit ' + homeName(h); $('fSave').textContent = 'Save changes'; $('fCancel').hidden = false; showMsg(''); $('fAsk').focus(); }
   else if (t.dataset.del) { const i = S.homes.findIndex(x => x.id === t.dataset.del); if (i < 0) return; lastDeleted = {h: S.homes[i], i, t: thumbs[S.homes[i].id]}; if (lastDeleted.t) saveThumb(lastDeleted.h.id, null); S.homes.splice(i, 1); if (editing === lastDeleted.h.id) resetForm(); render(); save(); toast('Deleted ' + homeName(lastDeleted.h) + '.'); }
 });
 $('undo').onclick = () => { if (lastDeleted) { S.homes.splice(lastDeleted.i, 0, lastDeleted.h); if (lastDeleted.t) saveThumb(lastDeleted.h.id, lastDeleted.t); S.sel = lastDeleted.h.id; lastDeleted = null; render(); save(); } $('toast').style.display = 'none'; };
@@ -566,7 +729,9 @@ $('form').onsubmit = e => {
   const beds = $('fBeds').value, id = editing || uid();
   const hasThumb = formThumb === undefined ? !!thumbs[id] : !!formThumb;
   if (formThumb !== undefined) saveThumb(id, formThumb);
-  const h = {id, ex: false, name: $('fName').value.trim().slice(0, 120), url: httpsOnly(rawUrl).slice(0, 500), img: httpsOnly(rawImg).slice(0, 800), thumb: hasThumb, hrEst: !(hr > 0), ask, hr: hr > 0 ? hr : ask, type: $('fType').value, beds: beds === '' ? null : +beds, pc: $('fPc').value.trim().toUpperCase().slice(0, 10)};
+  const h = {id, ex: false, name: $('fName').value.trim().slice(0, 120), url: httpsOnly(rawUrl).slice(0, 500), img: httpsOnly(rawImg).slice(0, 800), thumb: hasThumb, hrEst: !(hr > 0), ask, hr: hr > 0 ? hr : ask, type: $('fType').value, beds: beds === '' ? null : +beds, pc: $('fPc').value.trim().toUpperCase().slice(0, 10),
+    f: cleanF({area: $('fArea').value, cond: $('fCond').value, garden: $('fGarden').value, parking: $('fParking').value, epc: $('fEpc').value, floor: $('fFloor').value, listed: $('fListed').value, closing: $('fClosing').checked, reduced: $('fReduced').checked}),
+    sold: (S.homes.find(x => x.id === id) || {}).sold || null};
   const i = S.homes.findIndex(x => x.id === h.id);
   if (i >= 0) S.homes[i] = h; else S.homes.push(h);
   S.sel = h.id; resetForm(); render(); save();
@@ -627,11 +792,28 @@ function addressIn(box, lines) {
   const a = box.querySelector('address'); if (a && a.textContent.trim()) return a.textContent.replace(/\s+/g, ' ').trim();
   return lines.find(l => l.includes(',') && !/£|bed|added|reduced|save|offers|guide|premium|featured/i.test(l) && l.length >= 8 && l.length <= 120) || '';
 }
+function featuresIn(text) {
+  const t = text.toLowerCase(), f = {};
+  if (/communal garden|shared garden/.test(t)) f.garden = 'shared';
+  if (/private garden|rear garden|front garden|own garden|enclosed garden|south[- ]facing garden/.test(t)) f.garden = 'yes';
+  if (/driveway|garage|private parking|allocated parking|off[- ]street parking|parking space/.test(t)) f.parking = 'yes';
+  const epc = text.match(/\bEPC\b[^A-G\n]{0,20}\b([A-G])\b/) || text.match(/energy (?:rating|band)[:\s]+([A-G])\b/i);
+  if (epc) f.epc = epc[1].toUpperCase();
+  if (/closing date/.test(t)) f.closing = true;
+  if (/\breduced\b/.test(t)) f.reduced = true;
+  const added = text.match(/(?:added|listed)(?: on)? (\d{2})\/(\d{2})\/(\d{4})/i);
+  if (added) f.listed = `${added[3]}-${added[2]}-${added[1]}`;
+  if (/top floor/.test(t)) f.floor = /\blift\b/.test(t) ? 'top-lift' : 'top-no-lift';
+  else if (/ground floor|main door/.test(t)) f.floor = 'ground';
+  if (/refurbished|renovated|newly decorated|walk[- ]in condition/.test(t)) f.cond = 'renovated';
+  else if (/in need of (?:some )?(?:modernisation|updating|refurbishment)|requires? (?:modernisation|updating)|renovation project/.test(t)) f.cond = 'needs-work';
+  return cleanF(f);
+}
 function listingFrom(lines, extra = {}) {
   const text = lines.join(' \n ');
   const priceLine = lines.find(l => priceIn(l)) || '';
   const name = extra.name || '';
-  return {ask: priceIn(priceLine) || 0, name, pc: pcIn(name), beds: bedsIn(text), type: typeIn(text), url: extra.url || '', img: extra.img || '',
+  return {ask: priceIn(priceLine) || 0, name, pc: pcIn(name), beds: bedsIn(text), type: typeIn(text), url: extra.url || '', img: extra.img || '', f: featuresIn(text),
     basis: ((extra.basisText ?? text).match(/offers over|offers in excess of|offers in the region of|fixed price|guide price|offers around/i) || [''])[0]};
 }
 function parseListings(html, text) {
@@ -699,9 +881,9 @@ $('impAdd').onclick = () => {
   pending_import.forEach((x, i) => {
     if (!$('imp-' + i)?.checked) return;
     const hr = parseMoney($('imp-hr-' + i).value);
-    const h = {id: (x.url && rmId(x.url) ? 'rm' + rmId(x.url) : uid()), ex: false, name: x.name.slice(0, 120), url: httpsOnly(x.url), img: httpsOnly(x.img), thumb: false, hrEst: !(hr > 0), ask: x.ask, hr: hr > 0 ? hr : x.ask, type: x.type, beds: x.beds, pc: x.pc};
+    const h = {id: (x.url && rmId(x.url) ? 'rm' + rmId(x.url) : uid()), ex: false, name: x.name.slice(0, 120), url: httpsOnly(x.url), img: httpsOnly(x.img), thumb: false, hrEst: !(hr > 0), ask: x.ask, hr: hr > 0 ? hr : x.ask, type: x.type, beds: x.beds, pc: x.pc, f: x.f || {}, sold: null};
     const j = S.homes.findIndex(y => y.id === h.id || (h.url && y.url === h.url));
-    if (j >= 0) { h.id = S.homes[j].id; h.thumb = S.homes[j].thumb; if (!(hr > 0) && !S.homes[j].hrEst) { h.hr = S.homes[j].hr; h.hrEst = false; } S.homes[j] = h; } else S.homes.push(h);
+    if (j >= 0) { h.id = S.homes[j].id; h.thumb = S.homes[j].thumb; h.f = {...S.homes[j].f, ...Object.fromEntries(Object.entries(h.f).filter(([, v]) => v))}; h.sold = S.homes[j].sold; if (!(hr > 0) && !S.homes[j].hrEst) { h.hr = S.homes[j].hr; h.hrEst = false; } S.homes[j] = h; } else S.homes.push(h);
     n++; first = first || h.id;
   });
   if (!n) { $('impMsg').textContent = 'Tick at least one home to add.'; return; }

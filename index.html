@@ -338,6 +338,7 @@ function adopt(d) {
   S.events = Array.isArray(d.events) ? d.events.filter(e => e && e.home && e.t).slice(-400).map(e => ({id: String(e.id || uid()), t: String(e.t), home: String(e.home), kind: String(e.kind || 'note'), text: String(e.text || '').slice(0, 200)})) : [];
   S.lastSeen = typeof d.lastSeen === 'string' ? d.lastSeen : null;
   S.dismissed = d.dismissed && typeof d.dismissed === 'object' ? d.dismissed : {};
+  S.savedAt = typeof d.savedAt === 'string' ? d.savedAt : '';
   S.targetLog = Array.isArray(d.targetLog) ? d.targetLog.filter(x => x && x.d && x.lo >= 0).slice(-90) : [];
 }
 
@@ -348,7 +349,8 @@ const setSaved = t => { $('saveNote').textContent = t; };
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 600); }
 async function flush() {
   saveTimer = null;
-  const body = {v: 2, homes: S.homes, a: S.a, b: S.b, events: S.events.slice(-400), lastSeen: S.lastSeen, dismissed: S.dismissed, targetLog: S.targetLog.slice(-90)};
+  S.savedAt = new Date().toISOString();
+  const body = {v: 2, savedAt: S.savedAt, homes: S.homes, a: S.a, b: S.b, events: S.events.slice(-400), lastSeen: S.lastSeen, dismissed: S.dismissed, targetLog: S.targetLog.slice(-90)};
   try { localStorage.setItem(LS, JSON.stringify(body)); } catch (e) {}
   if (!docRef) { setSaved('Saved in this browser.'); return; }
   if (writing) { pending = true; return; }
@@ -359,6 +361,11 @@ async function flush() {
   if (pending) { pending = false; flush(); }
 }
 window.addEventListener('pagehide', () => { if (saveTimer) { clearTimeout(saveTimer); flush(); } });
+// another tab saved: take its newer copy so this tab can't overwrite it with stale data
+window.addEventListener('storage', e => {
+  if (e.key !== LS || !e.newValue) return;
+  try { const d = JSON.parse(e.newValue); if ((d.savedAt || '') > (S.savedAt || '')) { clearTimeout(saveTimer); saveTimer = null; adopt(d); loadLocalThumbs(); render({keepScroll: true}); } } catch (err) {}
+});
 try { const l = JSON.parse(localStorage.getItem(LS) || 'null'); if (l) adopt(l); } catch (e) {}
 function loadLocalThumbs() { for (const h of S.homes) if (h.thumb && !thumbs[h.id]) { try { const t = localStorage.getItem(LS + '.thumb.' + h.id); if (t && t.startsWith('data:image/')) thumbs[h.id] = t; } catch (e) {} } }
 loadLocalThumbs();
@@ -380,7 +387,9 @@ async function connect() {
     if (!id) throw 0;
     db = d; userBase = 'data/users/' + id; docRef = d.doc(userBase + '/state');
     const snap = await Promise.race([docRef.get(), new Promise((_, no) => setTimeout(() => no(0), 10000))]);
-    if (snap.exists) { adopt(snap.data()); loadLocalThumbs(); render(); loadRemoteThumbs(); }
+    // keep whichever copy is newer: this browser's or your private storage's
+    if (snap.exists && (snap.data().savedAt || '') >= (S.savedAt || '')) { adopt(snap.data()); loadLocalThumbs(); render(); loadRemoteThumbs(); }
+    else if (snap.exists || S.homes.some(h => !h.ex)) flush();
     setSaved('Saved to your private storage.');
   } catch (e) { db = false; docRef = null; setSaved('Saved in this browser only.'); }
 }
@@ -621,7 +630,8 @@ function textLines(node) {
   for (let n; (n = w.nextNode());) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) out.push(t); }
   return out;
 }
-const priceIn = s => { if (/pcm|per month|\bpw\b|per week|sold/i.test(s)) return null; const m = s.match(/£\s?(\d{1,3}(?:,\d{3})+|\d{5,7})/); return m ? +m[1].replace(/,/g, '') : null; };
+const hrIn = s => { const m = String(s).match(/home\s*report\s*(?:valuation|value|val\.?)?\s*(?:of|is|was|at|:|-|–)?\s*£\s?(\d{1,3}(?:,\d{3})+|\d{5,7})/i) || String(s).match(/\bHRV?\s*(?:of|:|-|–)?\s*£\s?(\d{1,3}(?:,\d{3})+|\d{5,7})/) || String(s).match(/valued at\s*£\s?(\d{1,3}(?:,\d{3})+|\d{5,7})/i); const v = m ? +m[1].replace(/,/g, '') : 0; return v >= 20000 && v <= 2e7 ? v : 0; };
+const priceIn = s => { if (/pcm|per month|\bpw\b|per week|sold|home\s*report|valued at|valuation|\bHRV?\b/i.test(s)) return null; const m = s.match(/£\s?(\d{1,3}(?:,\d{3})+|\d{5,7})/); return m ? +m[1].replace(/,/g, '') : null; };
 const typeIn = s => { s = s.toLowerCase();
   if (/semi[- ]detached/.test(s)) return 'Semi-detached house';
   if (/bungalow/.test(s)) return 'Bungalow';
@@ -674,7 +684,7 @@ function listingFrom(lines, extra = {}) {
   const text = lines.join(' \n ');
   const priceLine = lines.find(l => priceIn(l)) || '';
   const name = extra.name || '';
-  return {ask: priceIn(priceLine) || 0, name, pc: pcIn(name), beds: bedsIn(text), type: typeIn(text), key: extra.key || null, img: extra.img || '', f: featuresIn(text), sold: soldIn(text)};
+  return {ask: priceIn(priceLine) || 0, hr: hrIn(text), name, pc: pcIn(name), beds: bedsIn(text), type: typeIn(text), key: extra.key || null, img: extra.img || '', f: featuresIn(text), sold: soldIn(text)};
 }
 function parseListings(html, text) {
   const found = [];
@@ -688,6 +698,7 @@ function parseListings(html, text) {
       while (box.parentElement && box.parentElement !== doc.body) {
         const ids = new Set([...box.parentElement.querySelectorAll('a[href]')].map(x => listingKey(x.getAttribute('href'))?.id).filter(Boolean));
         if (ids.size > 1) break;
+        if (box.parentElement.querySelector('h1') && !box.querySelector('h1')) break;   // a card never swallows the page's own listing
         box = box.parentElement;
       }
       const lines = textLines(box);
@@ -703,6 +714,15 @@ function parseListings(html, text) {
       }
     }
   }
+  // a single listing page: its Home Report value usually sits in the description, away from any listing link
+  const whole = html ? textLines(new DOMParser().parseFromString(html, 'text/html').body).join('\n') : text || '';
+  const pageHr = hrIn(whole);
+  if (pageHr && !found.some(x => x.hr === pageHr)) {
+    const d = html ? new DOMParser().parseFromString(html, 'text/html') : null;
+    const title = ((d && (d.querySelector('h1') || d.querySelector('address'))?.textContent) || '').replace(/\s+/g, ' ').trim();
+    found.unshift({hrOnly: true, hr: pageHr, name: title, key: null, f: {}, ask: 0, img: ''});
+    found.forEach(x => { if (!x.hrOnly) x.similar = true; });   // other listings on that page are suggestions, not your homes
+  }
   if (!found.length && text) {
     const lines = text.split(/\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
     lines.forEach((l, i) => {
@@ -714,7 +734,7 @@ function parseListings(html, text) {
       found.push(listingFrom(before.slice(-1).concat(win), {key: listingKey(url), name: addressIn({}, before.concat(win))}));
     });
   }
-  return found.filter(x => (x.ask >= 10000 && x.ask <= 2e7) || x.sold);
+  return found.filter(x => x.hrOnly || (x.ask >= 10000 && x.ask <= 2e7) || x.sold);
 }
 const normAddr = s => String(s || '').toLowerCase().replace(/[^a-z0-9, ]/g, '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 2).join(',');
 function matchHome(x) {
@@ -803,6 +823,8 @@ function feedItems() {
     const cash = hs.map(h => breakdown(h, S.a.plan).total).sort((a, b) => a - b);
     items.unshift({key: 'added-' + added.map(a => a.key).sort().pop(), keys: added.map(a => a.key), h: hs[0], group: hs, tag: srcs.length === 1 ? 'New from ' + srcs[0] : 'New homes', tone: 'slate', title: `${hs.length} new homes added`, body: `${shown}. About ${fm(cash[0])} to ${fm(cash[cash.length - 1])} in cash at ${planLabel().replace('its ', 'their ')}.${est ? ` ${est === hs.length ? 'None has' : est + ' have no'} Home Report value yet, so ${est === hs.length ? 'they assume' : 'those assume'} the asking price.` : ''}`, action: 'See your homes', href: '#homes'});
   }
+  const reverted = revertedByPaste();
+  if (reverted.length && !S.dismissed['restore-' + reverted.map(r => r.h.id).join('.')]) items.unshift({key: 'restore-' + reverted.map(r => r.h.id).join('.'), h: reverted[0].h, group: reverted.map(r => r.h), tag: 'Fix', tone: 'red', title: `${reverted.length === 1 ? homeName(reverted[0].h) + ' was' : reverted.length + ' homes were'} put back to For sale by a paste`, body: `A bug treated a missing "Under offer" or "Sold STC" label as the home being back on the market. ${reverted.slice(0, 3).map(r => homeName(r.h) + ' (was ' + r.label + ')').join('; ')}${reverted.length > 3 ? '; and ' + (reverted.length - 3) + ' more' : ''}.`, action: 'Restore their statuses', act: 'restore-statuses'});
   // standing to-dos
   const needHr = [];
   const snoozed = k => S.dismissed[k] && S.dismissed[k] > new Date().toISOString();
@@ -828,6 +850,20 @@ function feedItems() {
     items.push({key: 'hr-group', h: needHr[0], group: needHr, tag: 'To do', tone: 'amber', title: `${needHr.length} homes need a Home Report value`, body: `${shown}. Until you add them, I assume the asking price, which overstates the cash needed.`, action: 'Start with the first', href: '#edit-' + needHr[0].id, snooze: 3});
   }
   return items;
+}
+function revertedByPaste() {
+  const out = [];
+  for (const h of S.homes) {
+    if (h.sold || h.f.status) continue;
+    const st = S.events.filter(e => e.home === h.id && e.kind === 'status').sort((a, b) => a.t.localeCompare(b.t));
+    const last = st[st.length - 1];
+    if (!last || !/^Back on the market \(from your .* paste\)$/.test(last.text)) continue;
+    const prev = [...st].reverse().find(e => /^Now (Sold STC|under offer|off the market)/.test(e.text));
+    if (!prev) continue;
+    const status = /Sold STC/.test(prev.text) ? 'sold-stc' : /under offer/.test(prev.text) ? 'under-offer' : 'off-market';
+    out.push({h, status, date: prev.t.slice(0, 10), label: status === 'sold-stc' ? 'Sold STC' : status === 'under-offer' ? 'under offer' : 'off the market'});
+  }
+  return out;
 }
 function tipFor() {
   const cd = buyable().find(h => h.f.closingDate && dayDiff(today(), h.f.closingDate) >= 0 && dayDiff(today(), h.f.closingDate) <= 10);
@@ -865,7 +901,7 @@ function viewToday() {
       <div class="row" style="justify-content:space-between"><h2 id="fH">${feed.length ? `${feed.length} ${feed.length === 1 ? 'thing' : 'things'} since you last looked` : 'All caught up'}</h2>${feed.length ? '<button type="button" class="link" data-act="mark-read">Mark all as read</button>' : ''}</div>
       ${feed.length ? `<div class="feed">${feed.map(i => `<article class="card fi">
         <div class="top">${i.group ? `<div class="phstack">${i.group.slice(0, 3).map(g => photo(g, '', 64, 64)).join('')}</div>` : photo(i.h, '', 64, 64)}<div class="stack" style="gap:3px"><span class="tag" style="color:var(--${i.tone === 'slate' ? 'brandink' : i.tone})">${esc(i.tag)}</span><h3>${esc(i.title)}</h3><p class="note" style="font-size:15px">${esc(i.body)}</p></div></div>
-        <div class="acts"><a class="btn primary" href="${i.href}">${esc(i.action)}</a><button type="button" data-act="later" data-key="${esc((i.keys || [i.key]).join(' '))}" data-snooze="${i.snooze || 0}">Later</button></div>
+        <div class="acts">${i.act ? `<button type="button" class="btn primary" data-act="${i.act}">${esc(i.action)}</button>` : `<a class="btn primary" href="${i.href}">${esc(i.action)}</a>`}<button type="button" data-act="later" data-key="${esc((i.keys || [i.key]).join(' '))}" data-snooze="${i.snooze || 0}">Later</button></div>
       </article>`).join('')}</div>` : `<div class="card"><p>Nothing new. Re-paste your Rightmove or Zoopla saved properties on <a href="#add">Add</a> and I'll pick up any changes.</p></div>`}
     </section>
 
@@ -1122,17 +1158,24 @@ function showImport(list) {
   pendingImport = list.map(x => { const m = matchHome(x); return {...x, match: m || null}; });
   const msg = $('impMsg');
   if (!pendingImport.length) { msg.hidden = false; msg.className = 'err'; msg.textContent = "I couldn't find any homes with a price in what you pasted. Copy the whole page (Cmd+A, then Cmd+C), not just the address bar."; $('impList').innerHTML = ''; $('impActs').hidden = true; return; }
-  const newN = pendingImport.filter(x => !x.match && !x.sold).length, upd = pendingImport.filter(x => x.match).length, skip = pendingImport.filter(x => !x.match && x.sold).length;
+  const simN = pendingImport.filter(x => !x.match && x.similar).length;
+  const newN = pendingImport.filter(x => !x.match && !x.sold && !x.hrOnly && !x.similar).length, upd = pendingImport.filter(x => x.match).length, skip = pendingImport.filter(x => !x.match && x.sold).length;
   msg.hidden = false; msg.className = 'okmsg';
-  msg.textContent = `Found ${pendingImport.length}: ${[newN ? newN + ' new' : '', upd ? upd + ' already on your list (I’ll update ' + (upd === 1 ? 'it' : 'them') + ')' : '', skip ? skip + (skip === 1 ? ' sold home that isn’t' : ' sold homes that aren’t') + ' on your list (skipped)' : ''].filter(Boolean).join(', ')}.`;
+  msg.textContent = `Found ${pendingImport.length}: ${[newN ? newN + ' new' : '', upd ? upd + ' already on your list (I’ll update ' + (upd === 1 ? 'it' : 'them') + ')' : '', skip ? skip + (skip === 1 ? ' sold home that isn’t' : ' sold homes that aren’t') + ' on your list (skipped)' : '', simN ? simN + ' other ' + (simN === 1 ? 'listing' : 'listings') + ' shown on the page (tick to add)' : '', pendingImport.some(x => x.hrOnly) ? 'a Home Report value' : ''].filter(Boolean).join(', ')}.`;
   $('impList').innerHTML = pendingImport.map((x, i) => {
     const changes = x.match ? changesFor(x.match, x) : [];
-    const desc = x.match ? (changes.length ? 'Update: ' + changes.join('; ') : 'No changes') : x.sold ? 'Sold, but not on your list' : [fm(x.ask), x.beds === 0 ? 'Studio' : x.beds ? x.beds + ' bed' : '', x.type, x.key?.src, x.f.status === 'sold-stc' ? 'Sold STC' : x.f.status === 'under-offer' ? 'Under offer' : x.f.status === 'off-market' ? 'Off the market' : '', x.f.closing ? 'Closing date' : ''].filter(Boolean).join(' · ');
+    if (x.hrOnly && !x.match) {
+      const need = S.homes.filter(h => !h.sold).sort((a, b) => b.hrEst - a.hrEst);
+      return `<div class="imp"><input type="checkbox" id="imp-${i}" checked aria-label="Use this Home Report value">${photo({id: 'hr' + i}, '', 64, 48)}
+        <span class="stack" style="gap:4px"><strong>Home Report value ${fm(x.hr)} found on this listing</strong><label class="note" for="imp-sel-${i}">Which of your homes is it?</label>
+        <select id="imp-sel-${i}">${need.map(h => `<option value="${esc(h.id)}">${esc(homeName(h))}${h.hrEst ? ' (no value yet)' : ''}</option>`).join('')}</select></span></div>`;
+    }
+    const desc = x.match ? (changes.length ? 'Update: ' + changes.join('; ') : 'No changes') : x.sold ? 'Sold, but not on your list' : [x.similar ? 'Shown on the listing page' : '', fm(x.ask), x.beds === 0 ? 'Studio' : x.beds ? x.beds + ' bed' : '', x.type, x.key?.src, x.f.status === 'sold-stc' ? 'Sold STC' : x.f.status === 'under-offer' ? 'Under offer' : x.f.status === 'off-market' ? 'Off the market' : '', x.f.closing ? 'Closing date' : ''].filter(Boolean).join(' · ');
     const can = x.match ? changes.length > 0 : !x.sold;
-    return `<div class="imp"><input type="checkbox" id="imp-${i}" ${can ? 'checked' : 'disabled'} aria-label="Include ${esc(x.name || 'this home')}">
+    return `<div class="imp"><input type="checkbox" id="imp-${i}" ${can && !x.similar ? 'checked' : can ? '' : 'disabled'} aria-label="Include ${esc(x.name || 'this home')}">
       ${photo({id: x.key?.id || 'imp' + i, img: x.img, type: x.type}, '', 64, 48)}
       <label for="imp-${i}" class="stack" style="gap:2px"><strong>${esc(x.match ? homeName(x.match) : x.name || 'Address not found')}</strong><span class="note">${esc(desc)}</span></label>
-      ${!x.match && !x.sold ? `<span class="full"><label class="lab" for="imp-hr-${i}" style="margin:0 0 2px">Home Report value (optional)</label><input id="imp-hr-${i}" inputmode="numeric" placeholder="Leave blank if unknown"></span>` : ''}
+      ${!x.match && !x.sold ? `<span class="full"><label class="lab" for="imp-hr-${i}" style="margin:0 0 2px">Home Report value (optional)</label><input id="imp-hr-${i}" inputmode="numeric" placeholder="Leave blank if unknown" value="${x.hr ? x.hr.toLocaleString('en-GB') : ''}">${x.hr ? '<span class="note">Found in the listing. Check it against the Home Report.</span>' : ''}</span>` : ''}
     </div>`;
   }).join('');
   $('impActs').hidden = !pendingImport.some((x, i) => !$('imp-' + i).disabled);
@@ -1140,9 +1183,9 @@ function showImport(list) {
 function changesFor(h, x) {
   const c = [];
   if (x.sold && !h.sold) c.push(`final price ${fm(x.sold.price)}`);
+  if (x.hr && (h.hrEst || h.hr !== x.hr)) c.push(`Home Report value ${fm(x.hr)} (from the listing)`);
   if (!x.sold && x.ask && x.ask !== h.ask) c.push(`asking price ${fm(h.ask)} → ${fm(x.ask)}`);
   if (x.f.status && x.f.status !== h.f.status) c.push(x.f.status === 'sold-stc' ? 'now Sold STC' : x.f.status === 'off-market' ? 'now off the market' : 'now under offer');
-  if (!x.sold && !x.f.status && h.f.status && h.f.statusSrc === 'paste' && !h.sold && x.ask) c.push('back on the market');
   if (x.f.closing && !h.f.closing) c.push('closing date set');
   if (x.f.reduced && !h.f.reduced) c.push('price reduced');
   if (x.img && !h.img) c.push('photo');
@@ -1155,6 +1198,7 @@ function applyImport() {
     const via = x.key?.src || 'listing';
     if (x.match) {
       const old = x.match, h = cleanHome(JSON.parse(JSON.stringify(old)));
+      if (x.hr && (h.hrEst || h.hr !== x.hr)) { h.hr = x.hr; h.hrEst = false; }
       if (x.sold && !h.sold) { const pr = predict(old); h.sold = {price: x.sold.price, date: x.sold.date || today(), lo: pr.lo, hi: pr.hi, centre: pr.centre, score: pr.score, hrKnown: !old.hrEst}; }
       if (!x.sold && x.ask) { if (x.ask < h.ask) h.f.reduced = true; h.ask = x.ask; if (h.hrEst) h.hr = x.ask; }
       if (x.f.status && x.f.status !== h.f.status) {
@@ -1162,15 +1206,16 @@ function applyImport() {
         h.f.status = x.f.status; h.f.statusSrc = 'paste';
         if (!wasOff || !h.f.offerDate) { h.f.offerDate = today(); h.f.offerSeen = true; }
       }
-      if (!x.sold && !x.f.status && x.ask) {
-        if (h.f.status && h.f.statusSrc === 'paste') { h.f.status = ''; h.f.offerDate = ''; h.f.offerSeen = false; }
-        if (!h.f.status) h.f.lastForSale = today();
-      }
+      if (!x.sold && !x.f.status && x.ask && !h.f.status) h.f.lastForSale = today();   // a missing label never puts a home back on the market
       if (x.f.closing) h.f.closing = true;
       if (x.f.reduced) h.f.reduced = true;
       for (const k of ['garden', 'parking', 'epc', 'floor', 'cond', 'listed']) if (x.f[k] && !h.f[k]) h.f[k] = x.f[k];
       if (x.img && !h.img) h.img = x.img;
       upsertHome(h, via); updated++; first = first || h.id;
+    } else if (x.hrOnly) {
+      const h = S.homes.find(y => y.id === $('imp-sel-' + i)?.value); if (!h) return;
+      const n = cleanHome(JSON.parse(JSON.stringify(h))); n.hr = x.hr; n.hrEst = false;
+      upsertHome(n); updated++; first = first || n.id;
     } else if (!x.sold) {
       const hr = parseMoney($('imp-hr-' + i)?.value);
       const h = cleanHome({id: x.key?.id || uid(), name: x.name, url: x.key?.url || '', img: x.img, ask: x.ask, hr: hr > 0 ? hr : x.ask, hrEst: !(hr > 0), type: x.type, beds: x.beds, pc: x.pc, f: {...x.f, offerDate: x.f.status ? today() : '', offerSeen: !!x.f.status, statusSrc: x.f.status ? 'paste' : '', lastForSale: x.f.status ? '' : today()}, added: new Date().toISOString()});
@@ -1296,6 +1341,11 @@ document.addEventListener('click', e => {
     toast(`Recorded ${fm(price)}${h.hrEst ? '.' : `: ${fmtPct(p)} of the Home Report value, ${p >= pr.lo - 0.05 && p <= pr.hi + 0.05 ? 'inside' : 'outside'} the predicted range.`}`);
   }
   else if (act === 'unsold' && h) { const n = cleanHome(JSON.parse(JSON.stringify(h))); n.sold = null; const i = S.homes.indexOf(h); S.homes[i] = n; S.events = S.events.filter(e => !(e.home === h.id && e.kind === 'sold')); save(); render({keepScroll: true}); }
+  else if (act === 'restore-statuses') {
+    const list = revertedByPaste();
+    for (const r of list) { const n = cleanHome(JSON.parse(JSON.stringify(r.h))); n.f.status = r.status; n.f.offerDate = r.date; n.f.offerSeen = true; n.f.statusSrc = 'you'; const i = S.homes.indexOf(r.h); S.homes[i] = n; logEvent(n.id, 'note', 'Status restored: ' + r.label); }
+    save(); render({keepScroll: true}); toast(`Restored ${list.length} ${list.length === 1 ? 'status' : 'statuses'}.`);
+  }
   else if (act === 'bulk') { bulkOpen = !bulkOpen; render({keepScroll: true}); }
   else if (act === 'bulk-save') {
     let n = 0;

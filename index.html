@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First Home HQ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool held to a newspaper graphics desk standard, plain and exact
+   IDEA a Scottish solicitor's statement of funds required, one per home, plus the cash stack
+   PICTURE stacked cash bars per home (deposit, over valuation, LBTT, fees), live with every control
+   COLOUR white ground, Edinburgh slate band, sandstone support, door-red accent for money lenders won't fund
+   TYPE Archivo 800 for figures and titles + Source Sans 3 for text
+   LAYOUT slate band with the cash target and controls, chart full width beneath; statement and add form side by side; stack under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10171d);--ink:light-dark(#141b21,#e9eef2);--mute:light-dark(#56616b,#9fadb8);--line:light-dark(#dfe3e6,#2a3640);--panel:light-dark(#f6f3ee,#17212a);--slate:light-dark(#1d2b36,#0b1116);--onslate:#f3f0ea;--sand:light-dark(#d4ad6a,#c89f5d);--sandpale:light-dark(#efe2c8,#3d3322);--red:light-dark(#c3272b,#ff6b5e);--dep:light-dark(#2f4858,#7fa3b8);--fee:light-dark(#b9c3ca,#4a5862)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Archivo,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(26px,3.4vw,36px);font-weight:800;text-wrap:balance}
+h2{font-size:clamp(22px,2.6vw,28px);font-weight:800;margin-bottom:6px}
+h3{font-size:18px;font-weight:700}
+p{margin:.4em 0}
+a{color:inherit}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--slate);color:var(--onslate)}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end}
+.top .lede{color:#c9d2d9;max-width:60ch}
+.big{font-size:clamp(38px,5.2vw,68px);font-weight:800;margin:14px 0 8px}
+.big .n{white-space:nowrap}
+.big small{font-size:.5em}
+.sub{font-size:17px;max-width:58ch}
+.warn{color:#f2c9a5}
+.ctl{display:grid;gap:14px;background:#26394a;padding:18px;border-radius:10px}
+.ctl label,.lab{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto}
+button,.btn{font:600 16px "Source Sans 3",system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.top button{background:transparent;color:var(--onslate);border-color:#5b7184}
+button[aria-pressed=true]{background:var(--sand);color:#1b1408;border-color:var(--sand)}
+button:hover{border-color:var(--sand)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
+.primary{background:var(--slate);color:var(--onslate);border-color:var(--slate)}
+:root[data-theme=dark] .primary{background:var(--sand);color:#1b1408;border-color:var(--sand)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .primary{background:var(--sand);color:#1b1408;border-color:var(--sand)}}
+.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 50%,var(--line))}
+.link{border:0;background:none;padding:0 4px;text-decoration:underline;min-height:44px;color:inherit}
+input,select{font:16px "Source Sans 3",system-ui,sans-serif;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.top input{background:#1a2833;color:var(--onslate);border-color:#5b7184}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600}
+.chk input{width:22px;height:22px;min-height:0}
+.note{font-size:14px;color:var(--mute)}
+.top .note{color:#b5c1ca}
+.ex{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--sandpale);padding:8px 14px;border-radius:8px;margin-bottom:16px}
+.chart{display:grid;gap:14px}
+.bar{display:grid;grid-template-columns:minmax(9em,15em) minmax(0,1fr) max-content;gap:6px 16px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;border:1.5px solid transparent;background:none;text-align:left;width:100%;min-height:0;font-weight:400}
+.bar[aria-current=true]{border-color:var(--sand);background:var(--panel)}
+.bar .nm{font-weight:700;line-height:1.25}
+.bar .nm span{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+.track{display:flex;height:34px;border-radius:4px;overflow:hidden}
+.track i{display:block;height:100%}
+.s-dep{background:var(--dep)}.s-over{background:repeating-linear-gradient(135deg,var(--red) 0 7px,color-mix(in srgb,var(--red) 70%,var(--bg)) 7px 10px)}.s-lbtt{background:var(--sand)}.s-fee{background:var(--fee)}
+.tot{font:800 20px Archivo,system-ui,sans-serif;white-space:nowrap;text-align:right}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:14px}
+.key span{display:inline-flex;gap:6px;align-items:center}
+.key i{width:16px;height:16px;border-radius:3px;display:inline-block}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.card{background:var(--panel);border-radius:12px;padding:clamp(16px,2.4vw,26px)}
+.stmt{border-top:3px solid var(--ink)}
+.stmt table{width:100%;border-collapse:collapse}
+.stmt td{padding:10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.stmt td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;padding-left:14px}
+.stmt td small{display:block;color:var(--mute);font-size:14px;line-height:1.4;margin-top:2px}
+.stmt tr.total td{border-bottom:3px double var(--ink);font:800 20px Archivo,system-ui,sans-serif}
+.range{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.range div{background:var(--bg);border-radius:8px;padding:10px;border:1.5px solid var(--line)}
+.range b{display:block;font:800 19px Archivo,system-ui,sans-serif;white-space:nowrap}
+.range span{font-size:14px;color:var(--mute)}
+.range .on{border-color:var(--sand)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+form{display:grid;gap:12px}
+.scroll{overflow-x:auto}
+table.cmp{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cmp th,.cmp td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.cmp th:first-child,.cmp td:first-child{text-align:left;white-space:normal;min-width:10em}
+.cmp th{font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:last-child{font-weight:700}
+dl.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20em),1fr));gap:18px 32px;margin:12px 0 0}
+dl.gl dt{font-weight:700}dl.gl dd{margin:2px 0 0}
+.alt{background:var(--panel)}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--slate);color:var(--onslate);padding:8px 8px 8px 16px;border-radius:10px;display:none;gap:10px;align-items:center;z-index:9;max-width:calc(100% - 32px)}
+.toast button{background:transparent;color:var(--onslate);border-color:#5b7184}
+.msg{border-left:4px solid var(--sand);padding:8px 12px;background:var(--bg);border-radius:4px}
+.err{border-left-color:var(--red)}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:760px){.top .wrap,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) max-content}.bar .track{grid-column:1/-1;grid-row:2}}
+@media(max-width:600px){table{font-size:14px}.range{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.track i{transition:width .35s ease}}
+</style>
+</head>
+<body>
+<header class="top band">
+  <div class="wrap">
+    <div>
+      <h1>How much cash you need to buy your first home</h1>
+      <p class="lede">Scottish homes sell at "offers over". Lenders only lend against the lower of the price and the Home Report value, so anything you pay over it comes from your savings, on top of your deposit.</p>
+      <div class="big" id="target" aria-live="polite">£0</div>
+      <p class="sub" id="targetText"></p>
+      <p class="sub warn" id="compText"></p>
+    </div>
+    <div class="ctl" aria-label="Your assumptions">
+      <div><span class="lab" id="scenLab">Sale price to plan for</span><div class="seg" id="scen" role="group" aria-labelledby="scenLab"></div></div>
+      <div><span class="lab" id="depLab">Deposit</span><div class="seg" id="depBtns" role="group" aria-labelledby="depLab"></div></div>
+      <div class="row2">
+        <div><label for="depIn">Custom deposit %</label><input id="depIn" type="number" min="0" max="60" step="0.5" inputmode="decimal"></div>
+        <label class="chk"><input id="ftbTop" type="checkbox"> First-time buyer</label>
+      </div>
+      <p class="note" id="savedNote">Saving…</p>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="band" aria-labelledby="chartTitle">
+  <div class="wrap">
+    <div id="exBanner" class="ex" hidden><span>These are example Edinburgh homes so you can see how it works.</span><button class="link" id="clearEx" type="button">Remove examples</button></div>
+    <h2 id="chartTitle">Cash needed for each home</h2>
+    <p class="note" id="chartNote"></p>
+    <div class="chart" id="chart"></div>
+    <div class="key" aria-hidden="true"><span><i class="s-dep"></i>Deposit</span><span><i class="s-over"></i>Over Home Report value (hatched)</span><span><i class="s-lbtt"></i>LBTT</span><span><i class="s-fee"></i>Solicitor, mortgage and moving</span></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap two">
+    <article class="card stmt" id="stmt" aria-live="polite"></article>
+    <div class="card">
+      <h2 id="formTitle">Add a home</h2>
+      <p class="note">Quick add needs only two figures from the listing. Or import the Home Report PDF and we'll read it in your browser; it isn't uploaded.</p>
+      <form id="form" novalidate>
+        <div class="row2">
+          <div><label class="lab" for="fAsk">Offers over</label><input id="fAsk" inputmode="numeric" placeholder="e.g. 195,000" autocomplete="off"></div>
+          <div><label class="lab" for="fHr">Home Report value</label><input id="fHr" inputmode="numeric" placeholder="e.g. 205,000" autocomplete="off"></div>
+        </div>
+        <p class="note" id="fPreview" aria-live="polite"></p>
+        <div><label class="lab" for="fName">Address or nickname (optional)</label><input id="fName" autocomplete="off"></div>
+        <div><label class="lab" for="fUrl">Listing link (optional, kept for reference)</label><input id="fUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>
+        <div class="row2">
+          <div><label class="lab" for="fType">Property type</label><select id="fType"><option value="">Not set</option><option>Flat</option><option>Terraced house</option><option>Semi-detached house</option><option>Detached house</option><option>Bungalow</option><option>Other</option></select></div>
+          <div><label class="lab" for="fBeds">Bedrooms</label><select id="fBeds"><option value="">Not set</option><option value="0">Studio</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+          <div><label class="lab" for="fPc">Postcode</label><input id="fPc" autocomplete="off" placeholder="e.g. EH6"></div>
+        </div>
+        <div id="fMsg" class="msg" hidden></div>
+        <div class="acts">
+          <button class="primary" type="submit" id="fSave">Save home</button>
+          <label class="btn" for="pdfIn" style="display:inline-flex;align-items:center">Import Home Report PDF</label>
+          <input id="pdfIn" type="file" accept="application/pdf,.pdf" hidden>
+          <button type="button" id="fCancel" hidden>Cancel edit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" aria-labelledby="cmpTitle">
+  <div class="wrap">
+    <h2 id="cmpTitle">Your shortlist side by side</h2>
+    <p class="note" id="cmpNote"></p>
+    <div class="scroll"><table class="cmp" id="cmp"></table></div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="setTitle">
+  <div class="wrap">
+    <h2 id="setTitle">Purchase costs and sale-price benchmarks</h2>
+    <p class="note">Editable estimates. Swap in real quotes when you have them.</p>
+    <div class="row2" style="margin-top:12px">
+      <div><label class="lab" for="cSol">Solicitor fees (£)</label><input id="cSol" inputmode="numeric"></div>
+      <div><label class="lab" for="cMort">Mortgage and survey fees (£)</label><input id="cMort" inputmode="numeric"></div>
+      <div><label class="lab" for="cMove">Moving costs (£)</label><input id="cMove" inputmode="numeric"></div>
+      <div><label class="lab" for="bTyp">Typical sale, % of Home Report</label><input id="bTyp" type="number" step="0.5" min="90" max="130"></div>
+      <div><label class="lab" for="bComp">Competitive sale, % of Home Report</label><input id="bComp" type="number" step="0.5" min="90" max="130"></div>
+      <label class="chk"><input id="cLbtt" type="checkbox"> Include LBTT</label>
+    </div>
+    <div class="acts"><button type="button" id="resetSet">Reset to defaults</button><button type="button" class="danger" id="wipe">Delete all homes and settings</button></div>
+    <p class="msg err" id="wipeAsk" hidden>Delete every saved home and setting? This can't be undone. <button type="button" class="danger" id="wipeYes">Delete everything</button> <button type="button" id="wipeNo">Keep them</button></p>
+  </div>
+</section>
+
+<section class="band alt" aria-labelledby="glTitle">
+  <div class="wrap">
+    <h2 id="glTitle">Words you'll meet</h2>
+    <dl class="gl" id="gl"></dl>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p><strong>Estimates, not predictions for a particular home.</strong> Typical sale price: 103.5% of Home Report value, between the Edinburgh averages of 102.6% (June to August 2026) and 104.1% (August 2026) in <a href="https://espc.com/news/house-price-report-aug-2026">ESPC House Price Reports</a>. Competitive: 110%, an assumption, not a published figure. Prices are rounded to the nearest £500 and never below the asking price.</p>
+    <p>LBTT: Scottish residential rates for 2026–27 (0% to £145,000, 2% to £250,000, 5% to £325,000, 10% to £750,000, 12% above; first-time buyers pay nothing on the first £175,000), from the <a href="https://www.gov.scot/publications/scottish-budget-2026-2027-scottish-tax-ready-reckoners/pages/4/">Scottish Budget 2026–27</a>, checked 1 December 2026.</p>
+    <p>Mortgage = (1 − deposit %) × the lower of the price and the Home Report value. Cash needed = price − mortgage + purchase costs. This is guidance to plan your savings, not financial or mortgage advice.</p>
+    <p id="storeNote"></p>
+  </div>
+</footer>
+</main>
+<div class="toast" id="toast" role="status"><span id="toastTxt"></span><button type="button" id="undo">Undo</button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp = new Intl.NumberFormat('en-GB', {style:'currency', currency:'GBP', maximumFractionDigits:0});
+const fm = n => gbp.format(n);
+const pct = n => (Math.round(n * 10) / 10) + '%';
+const parseMoney = t => { let s = String(t).toLowerCase().replace(/[£,\s]/g, ''); let m = 1; if (s.endsWith('k')) { m = 1e3; s = s.slice(0, -1); } else if (s.endsWith('m')) { m = 1e6; s = s.slice(0, -1); } const v = parseFloat(s); return s && isFinite(v) && v >= 0 ? Math.round(v * m) : null; };
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+const DEFAULT_A = {dep: 10, lbtt: true, ftb: true, sol: 1500, mort: 500, move: 750};
+const DEFAULT_B = {typ: 103.5, comp: 110};
+const SCEN = [['value', 'At Home Report value'], ['typical', 'Typical'], ['competitive', 'Competitive']];
+const EXAMPLES = [
+  {id: 'ex1', ex: true, name: 'Leith Walk tenement flat', url: '', ask: 195000, hr: 205000, type: 'Flat', beds: 2, pc: 'EH6'},
+  {id: 'ex2', ex: true, name: 'Marchmont 1-bed', url: '', ask: 225000, hr: 230000, type: 'Flat', beds: 1, pc: 'EH9'},
+  {id: 'ex3', ex: true, name: 'Portobello terrace', url: '', ask: 310000, hr: 325000, type: 'Terraced house', beds: 3, pc: 'EH15'},
+];
+const GLOSSARY = [
+  ['Offers over', 'How most Scottish homes are advertised. "Offers over £200,000" means the seller wants at least that; most sell for more.'],
+  ['Home Report', "A pack the seller must provide: a survey, an energy report and a chartered surveyor's valuation."],
+  ['Home Report value', 'The valuation in the Home Report. Lenders lend against the lower of the price and this value.'],
+  ['Paying over valuation', 'Offering more than the Home Report value. Your mortgage does not grow to cover it, so every pound over is extra cash.'],
+  ['Closing date', 'When several buyers are interested, everyone submits one best offer by a set time, without seeing the others. It often pushes prices up.'],
+  ['LBTT', "Land and Buildings Transaction Tax, Scotland's tax on buying a home, paid when you buy through your solicitor."],
+  ['First-time buyer relief', 'If you have never owned a home anywhere, you pay no LBTT on the first £175,000 instead of £145,000. It saves up to £600.'],
+  ['Deposit', 'The share of the home\'s value you pay yourself, worked out on the lower of the price and the Home Report value.'],
+];
+
+let S = {homes: EXAMPLES.map(h => ({...h})), a: {...DEFAULT_A}, b: {...DEFAULT_B}, scen: 'typical', sel: 'ex1'};
+let editing = null, lastDeleted = null, imported = false;
+
+// ---- maths ----
+function lbtt(p, ftb) {
+  const bands = [[ftb ? 175000 : 145000, 0], [250000, .02], [325000, .05], [750000, .10], [Infinity, .12]];
+  let t = 0, lo = 0;
+  for (const [up, r] of bands) { if (p > lo) t += (Math.min(p, up) - lo) * r; lo = up; if (p <= up) break; }
+  return Math.floor(t);
+}
+const pctFor = s => s === 'value' ? 100 : s === 'typical' ? S.b.typ : S.b.comp;
+function salePrice(h, s) {
+  const raw = s === 'value' ? h.hr : Math.round(h.hr * pctFor(s) / 100 / 500) * 500;
+  return Math.max(h.ask, raw);
+}
+function breakdown(h, s) {
+  const price = salePrice(h, s), lend = Math.min(price, h.hr);
+  const loan = Math.floor(lend * (1 - Math.min(Math.max(S.a.dep, 0), 100) / 100));
+  const tax = S.a.lbtt ? lbtt(price, S.a.ftb) : 0;
+  const fees = S.a.sol + S.a.mort + S.a.move;
+  return {price, lend, loan, dep: lend - loan, over: price - lend, tax, fees, total: price - loan + tax + fees};
+}
+const homeName = h => h.name || (h.pc ? 'Home in ' + h.pc : 'Home at offers over ' + fm(h.ask));
+const details = h => [h.beds === 0 ? 'Studio' : h.beds ? h.beds + (h.beds === 1 ? ' bedroom' : ' bedrooms') : '', h.type, h.pc].filter(Boolean).join(' · ');
+
+// ---- Home Report reader (runs in the browser; tested on sample text only) ----
+function parseReport(text) {
+  const t = text.replace(/\u00a0/g, ' ').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ');
+  const lower = t.toLowerCase();
+  const f = {};
+  for (const key of ['market value', 'valuation']) {
+    let i = 0, at;
+    while (f.hr == null && (at = lower.indexOf(key, i)) >= 0) {
+      const win = t.slice(at + key.length, at + key.length + 300);
+      for (const m of win.matchAll(/£\s?(\d{1,3}(?:,\d{3})+|\d{4,7})/g)) { const v = +m[1].replace(/,/g, ''); if (v >= 20000 && v <= 2e7) { f.hr = v; break; } }
+      i = at + key.length;
+    }
+    if (f.hr != null) break;
+  }
+  const pc = t.match(/\b(EH\d{1,2})\s?(\d[A-Z]{2})\b/i) || t.match(/\b([A-Z]{1,2}\d[\dA-Z]?)\s?(\d[A-Z]{2})\b/);
+  if (pc) f.pc = (pc[1] + ' ' + pc[2]).toUpperCase();
+  const lines = t.split('\n').map(l => l.trim());
+  const after = labels => {
+    for (let i = 0; i < lines.length; i++) {
+      const lo = lines[i].toLowerCase(), lab = labels.find(l => lo.startsWith(l));
+      if (!lab) continue;
+      const parts = [], rest = lines[i].slice(lab.length).replace(/^[\s:\-]+/, '');
+      if (rest) parts.push(rest);
+      for (let j = i + 1; j < lines.length && parts.length < 4 && lines[j] && !lines[j].endsWith(':'); j++) {
+        parts.push(lines[j]);
+        if (f.pc && lines[j].toUpperCase().replace(/\s/g, '').includes(f.pc.replace(/\s/g, ''))) break;
+      }
+      if (parts.length) return parts;
+    }
+    return null;
+  };
+  const addr = after(['property address', 'address of property', 'address of the property', 'address']);
+  if (addr) f.name = addr.map(s => s.replace(/^[,\s]+|[,\s]+$/g, '')).filter(Boolean).join(', ').slice(0, 120);
+  const acc = (after(['accommodation']) || []).join(' ') || t;
+  const words = {one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7};
+  const beds = [...acc.matchAll(/\b(\d{1,2}|one|two|three|four|five|six|seven)\s+(?:double\s+|single\s+)?bedrooms?\b/gi)].map(m => +m[1] || words[m[1].toLowerCase()]);
+  if (beds.length) f.beds = beds.reduce((a, b) => a + b, 0); else { const n = (acc.match(/\bbedroom\b/gi) || []).length; if (n) f.beds = n; }
+  const typeOf = s => { s = s.toLowerCase();
+    if (/semi[- ]detached/.test(s)) return 'Semi-detached house';
+    if (/bungalow/.test(s)) return 'Bungalow';
+    if (/\b(flat|tenement|maisonette|apartment)\b/.test(s) && (!/\bflat\s+roof/.test(s) || /floor flat/.test(s))) return 'Flat';
+    if (/\bterrace(d)?\b/.test(s)) return 'Terraced house';
+    if (/\bdetached\b/.test(s)) return 'Detached house';
+    return null; };
+  f.type = typeOf((after(['description', 'property type', 'type of property']) || []).join(' ')) || typeOf(t);
+  return f;
+}
+let pdfReady = null;
+function loadPdfJs() {
+  if (pdfReady) return pdfReady;
+  const add = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('Could not load the PDF reader.')); document.head.appendChild(s); });
+  const base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  pdfReady = add(base + 'pdf.min.js').then(() => add(base + 'pdf.worker.min.js')).then(() => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js'; return window.pdfjsLib; });
+  pdfReady.catch(() => { pdfReady = null; });
+  return pdfReady;
+}
+async function readPdf(file) {
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false}).promise;
+  let text = '';
+  for (let p = 1; p <= Math.min(doc.numPages, 40); p++) {
+    const c = await (await doc.getPage(p)).getTextContent();
+    let lastY = null;
+    for (const it of c.items) {
+      const y = it.transform ? it.transform[5] : null;
+      if (it.str && lastY !== null && y !== null && Math.abs(y - lastY) > 2 && !text.endsWith('\n')) text += '\n';
+      text += it.str;
+      if (it.hasEOL) text += '\n';
+      if (it.str) lastY = y;
+    }
+    text += '\n\n';
+  }
+  return text;
+}
+
+// ---- saving: private per-person store on Claude, else this browser ----
+let db = null, docRef = null, saveTimer = null, writing = false, pending = false;
+const LS = 'firsthomehq.v1';
+function setSaved(t) { $('savedNote').textContent = t; }
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 600);
+}
+async function flush() {
+  const body = {homes: S.homes, a: S.a, b: S.b, scen: S.scen, v: 1};
+  try { localStorage.setItem(LS, JSON.stringify(body)); } catch (e) {}
+  if (!docRef) { setSaved(db === false ? 'Saved in this browser only.' : 'Saved in this browser.'); return; }
+  if (writing) { pending = true; return; }
+  writing = true;
+  try { await docRef.set(body); setSaved('Saved to your private storage.'); }
+  catch (e) { setSaved('Couldn\'t save online; kept in this browser.'); }
+  writing = false;
+  if (pending) { pending = false; flush(); }
+}
+function adopt(d) {
+  if (!d || !Array.isArray(d.homes)) return;
+  S.homes = d.homes.filter(h => h && h.ask > 0 && h.hr > 0).map(h => ({id: String(h.id || uid()), ex: !!h.ex, name: String(h.name || ''), url: String(h.url || ''), ask: +h.ask, hr: +h.hr, type: String(h.type || ''), beds: h.beds === '' || h.beds == null ? null : +h.beds, pc: String(h.pc || '')}));
+  S.a = {...DEFAULT_A, ...(d.a || {})};
+  S.b = {...DEFAULT_B, ...(d.b || {})};
+  if (SCEN.some(s => s[0] === d.scen)) S.scen = d.scen;
+  S.sel = S.homes[0]?.id || null;
+}
+try { const l = JSON.parse(localStorage.getItem(LS) || 'null'); if (l) adopt(l); } catch (e) {}
+async function connect() {
+  try {
+    if (!window.claude?.use) throw 0;
+    const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    const id = d && u ? await u.id() : null;
+    if (!id) throw 0;
+    db = d; docRef = d.doc('data/users/' + id + '/state');
+    const snap = await Promise.race([docRef.get(), new Promise((_, no) => setTimeout(() => no(0), 10000))]);
+    if (snap.exists) { adopt(snap.data()); render(); setSaved('Saved to your private storage.'); }
+    else { setSaved('Your homes will be saved to your private storage.'); }
+    $('storeNote').textContent = 'Your homes are kept in your own private storage for this page, which only you can read. Home Report PDFs are read in your browser and never uploaded.';
+  } catch (e) {
+    db = false; docRef = null;
+    setSaved('Saved in this browser only.');
+    $('storeNote').textContent = 'Your homes are saved in this browser only. Home Report PDFs are read in your browser and never uploaded.';
+  }
+}
+
+// ---- rendering ----
+function render() {
+  const s = S.scen, homes = S.homes;
+  const rows = homes.map(h => ({h, b: breakdown(h, s)})).sort((x, y) => x.b.total - y.b.total);
+  if (!rows.find(r => r.h.id === S.sel)) S.sel = rows[0]?.h.id || null;
+  const lo = rows[0]?.b.total, hi = rows[rows.length - 1]?.b.total;
+  const label = SCEN.find(x => x[0] === s)[1].toLowerCase();
+  const dep = pct(S.a.dep);
+  if (!rows.length) {
+    $('target').textContent = '£0';
+    $('targetText').textContent = `Add a home you like and you'll see the cash you'd need with a ${dep} deposit.`;
+    $('compText').textContent = '';
+  } else {
+    $('target').innerHTML = lo === hi ? `<span class="n">${esc(fm(hi))}</span>` : `<span class="n">${esc(fm(lo))}</span> <small>to</small> <span class="n">${esc(fm(hi))}</span>`;
+    $('targetText').textContent = rows.length === 1
+      ? `To buy ${homeName(rows[0].h)} at ${s === 'value' ? 'its Home Report value' : 'a ' + label + ' price'}: a ${dep} deposit, any amount over valuation, and purchase costs.`
+      : `To buy any of your ${rows.length} homes at ${s === 'value' ? 'their Home Report value' : 'a ' + label + ' price'}, save ${fm(hi)}. That covers a ${dep} deposit, any amount over valuation and purchase costs.`;
+    const comp = Math.max(...homes.map(h => breakdown(h, 'competitive').total));
+    $('compText').textContent = s === 'competitive' ? '' : `If there's a lot of competition, plan for up to ${fm(comp)}.`;
+  }
+  $('scen').innerHTML = SCEN.map(([k, t]) => `<button type="button" data-scen="${k}" aria-pressed="${k === s}">${t}</button>`).join('');
+  $('depBtns').innerHTML = [5, 10, 15, 20].map(v => `<button type="button" data-dep="${v}" aria-pressed="${S.a.dep === v}">${v}%</button>`).join('');
+  if (document.activeElement !== $('depIn')) $('depIn').value = S.a.dep;
+  $('ftbTop').checked = S.a.ftb;
+  $('exBanner').hidden = !homes.some(h => h.ex);
+
+  $('chartNote').textContent = rows.length ? `Least cash first, at ${s === 'value' ? 'Home Report value' : `a ${label} price (${pct(pctFor(s))} of Home Report value)`}. Select a home to see its statement.` : '';
+  const max = hi || 1;
+  $('chart').innerHTML = rows.length ? rows.map(({h, b}) => {
+    const w = v => (v / max * 100).toFixed(2) + '%';
+    const aria = `${homeName(h)}: ${fm(b.total)} cash needed. Deposit ${fm(b.dep)}, over valuation ${fm(b.over)}, LBTT ${fm(b.tax)}, other costs ${fm(b.fees)}.`;
+    return `<button type="button" class="bar" data-sel="${esc(h.id)}" aria-current="${h.id === S.sel}" aria-label="${esc(aria)}">
+      <span class="nm">${esc(homeName(h))}<span>Offers over ${fm(h.ask)} · Home Report ${fm(h.hr)}</span></span>
+      <span class="track"><i class="s-dep" style="width:${w(b.dep)}"></i><i class="s-over" style="width:${w(b.over)}"></i><i class="s-lbtt" style="width:${w(b.tax)}"></i><i class="s-fee" style="width:${w(b.fees)}"></i></span>
+      <span class="tot">${fm(b.total)}</span></button>`;
+  }).join('') : '<p class="msg">No homes yet. Add one with the form below: you only need the "offers over" price and the Home Report value.</p>';
+
+  renderStatement();
+  $('cmpNote').textContent = rows.length ? `At ${s === 'value' ? 'Home Report value' : 'a ' + label + ' price'}, least cash first. Change the scenario at the top.` : 'Add homes to compare them.';
+  $('cmp').innerHTML = rows.length ? `<thead><tr><th scope="col">Home</th><th scope="col">Sale price</th><th scope="col">Over valuation</th><th scope="col">Deposit</th><th scope="col">LBTT</th><th scope="col">Other costs</th><th scope="col">Cash needed</th></tr></thead><tbody>` +
+    rows.map(({h, b}) => `<tr><td>${esc(homeName(h))}</td><td>${fm(b.price)}</td><td>${fm(b.over)}</td><td>${fm(b.dep)}</td><td>${fm(b.tax)}</td><td>${fm(b.fees)}</td><td>${fm(b.total)}</td></tr>`).join('') + '</tbody>' : '';
+  for (const [id, v] of [['cSol', S.a.sol], ['cMort', S.a.mort], ['cMove', S.a.move], ['bTyp', S.b.typ], ['bComp', S.b.comp]]) if (document.activeElement !== $(id)) $(id).value = v;
+  $('cLbtt').checked = S.a.lbtt;
+  preview();
+}
+function renderStatement() {
+  const h = S.homes.find(x => x.id === S.sel), el = $('stmt');
+  if (!h) { el.innerHTML = '<h2>Statement of cash needed</h2><p>Add a home to see exactly where the money goes.</p>'; return; }
+  const b = breakdown(h, S.scen);
+  const url = /^https:\/\//i.test(h.url) ? `<a href="${esc(h.url)}" target="_blank" rel="noopener">Open listing</a>` : '';
+  const dl = details(h);
+  el.innerHTML = `<h2>${esc(homeName(h))}</h2>
+    <p class="note">${esc(dl)}${dl && url ? ' · ' : ''}${url}</p>
+    <h3 style="margin-top:14px">Likely sale price</h3>
+    <div class="range">${SCEN.map(([k, t]) => { const p = salePrice(h, k); return `<div class="${k === S.scen ? 'on' : ''}"><span>${t}</span><b>${fm(p)}</b><span>${p - h.hr > 0 ? fm(p - h.hr) + ' over valuation' : 'At or under valuation'}</span></div>`; }).join('')}</div>
+    <table><tbody>
+      <tr><td>Deposit, ${pct(S.a.dep)}<small>${pct(S.a.dep)} of ${fm(b.lend)}, ${b.price > h.hr ? 'the Home Report value' : 'the price'}. Lenders use the lower of the two.</small></td><td>${fm(b.dep)}</td></tr>
+      <tr><td>Over Home Report value<small>${b.over ? `Paying ${fm(b.over)} more than the valuation. Lenders won't lend on this, so it must come from savings.` : 'Not paying over valuation in this scenario.'}</small></td><td>${fm(b.over)}</td></tr>
+      ${S.a.lbtt ? `<tr><td>LBTT<small>Scotland's tax on buying a home${S.a.ftb ? ', with first-time buyer relief' : ''}.</small></td><td>${fm(b.tax)}</td></tr>` : ''}
+      <tr><td>Solicitor fees<small>Estimate; change it below once you have a quote.</small></td><td>${fm(S.a.sol)}</td></tr>
+      <tr><td>Mortgage and survey fees<small>Estimate for lender fees and any extra survey.</small></td><td>${fm(S.a.mort)}</td></tr>
+      <tr><td>Moving costs<small>Estimate for removals and getting moved in.</small></td><td>${fm(S.a.move)}</td></tr>
+      <tr class="total"><td>Cash needed</td><td>${fm(b.total)}</td></tr>
+    </tbody></table>
+    <p class="note">Sale price ${fm(b.price)} minus a mortgage of ${fm(b.loan)}, plus ${fm(b.tax + b.fees)} of purchase costs.</p>
+    <div class="acts"><button type="button" data-edit="${esc(h.id)}">Edit home</button><button type="button" class="danger" data-del="${esc(h.id)}">Delete home</button></div>`;
+}
+function preview() {
+  const ask = parseMoney($('fAsk').value), hr = parseMoney($('fHr').value);
+  $('fPreview').textContent = ask > 0 && hr > 0 ? `Cash needed at a typical price: about ${fm(breakdown({ask, hr}, 'typical').total)}.` : '';
+}
+function showMsg(text, isErr) { const m = $('fMsg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('err', !!isErr); }
+function fillForm(h) {
+  $('fAsk').value = h.ask ? h.ask.toLocaleString('en-GB') : ''; $('fHr').value = h.hr ? h.hr.toLocaleString('en-GB') : '';
+  $('fName').value = h.name || ''; $('fUrl').value = h.url || ''; $('fType').value = h.type || ''; $('fBeds').value = h.beds ?? ''; $('fPc').value = h.pc || '';
+  preview();
+}
+function resetForm() { editing = null; imported = false; $('form').reset(); $('formTitle').textContent = 'Add a home'; $('fSave').textContent = 'Save home'; $('fCancel').hidden = true; showMsg(''); preview(); }
+function toast(text) { $('toastTxt').textContent = text; $('toast').style.display = 'flex'; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').style.display = 'none'; }, 7000); }
+
+// ---- events ----
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.scen) { S.scen = t.dataset.scen; render(); save(); }
+  else if (t.dataset.dep) { S.a.dep = +t.dataset.dep; render(); save(); }
+  else if (t.dataset.sel) { S.sel = t.dataset.sel; render(); if (matchMedia('(max-width:760px)').matches) $('stmt').scrollIntoView({behavior: 'smooth', block: 'start'}); }
+  else if (t.dataset.edit) { const h = S.homes.find(x => x.id === t.dataset.edit); if (!h) return; editing = h.id; fillForm(h); $('formTitle').textContent = 'Edit ' + homeName(h); $('fSave').textContent = 'Save changes'; $('fCancel').hidden = false; showMsg(''); $('fAsk').focus(); }
+  else if (t.dataset.del) { const i = S.homes.findIndex(x => x.id === t.dataset.del); if (i < 0) return; lastDeleted = {h: S.homes[i], i}; S.homes.splice(i, 1); if (editing === lastDeleted.h.id) resetForm(); render(); save(); toast('Deleted ' + homeName(lastDeleted.h) + '.'); }
+});
+$('undo').onclick = () => { if (lastDeleted) { S.homes.splice(lastDeleted.i, 0, lastDeleted.h); S.sel = lastDeleted.h.id; lastDeleted = null; render(); save(); } $('toast').style.display = 'none'; };
+$('clearEx').onclick = () => { S.homes = S.homes.filter(h => !h.ex); render(); save(); };
+$('depIn').oninput = () => { const v = parseFloat($('depIn').value); if (isFinite(v) && v >= 0 && v <= 60) { S.a.dep = v; render(); save(); } };
+$('ftbTop').onchange = () => { S.a.ftb = $('ftbTop').checked; render(); save(); };
+$('cLbtt').onchange = () => { S.a.lbtt = $('cLbtt').checked; render(); save(); };
+for (const [id, key] of [['cSol', 'sol'], ['cMort', 'mort'], ['cMove', 'move']]) $(id).oninput = () => { const v = parseMoney($(id).value); S.a[key] = v ?? 0; render(); save(); };
+for (const [id, key] of [['bTyp', 'typ'], ['bComp', 'comp']]) $(id).oninput = () => { const v = parseFloat($(id).value); if (isFinite(v) && v >= 90 && v <= 130) { S.b[key] = v; render(); save(); } };
+$('resetSet').onclick = () => { S.a = {...DEFAULT_A, dep: S.a.dep, ftb: S.a.ftb}; S.b = {...DEFAULT_B}; render(); save(); };
+$('wipe').onclick = () => { $('wipeAsk').hidden = false; };
+$('wipeNo').onclick = () => { $('wipeAsk').hidden = true; };
+$('wipeYes').onclick = () => { S.homes = []; S.a = {...DEFAULT_A}; S.b = {...DEFAULT_B}; S.scen = 'typical'; $('wipeAsk').hidden = true; resetForm(); render(); save(); };
+$('fAsk').oninput = preview; $('fHr').oninput = preview;
+$('fCancel').onclick = resetForm;
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const ask = parseMoney($('fAsk').value), hr = parseMoney($('fHr').value);
+  if (!(ask > 0) || !(hr > 0)) { showMsg('Enter both the "offers over" price and the Home Report value, for example 195,000.', true); (ask > 0 ? $('fHr') : $('fAsk')).focus(); return; }
+  const beds = $('fBeds').value;
+  const h = {id: editing || uid(), ex: false, name: $('fName').value.trim().slice(0, 120), url: $('fUrl').value.trim().slice(0, 500), ask, hr, type: $('fType').value, beds: beds === '' ? null : +beds, pc: $('fPc').value.trim().toUpperCase().slice(0, 10)};
+  const i = S.homes.findIndex(x => x.id === h.id);
+  if (i >= 0) S.homes[i] = h; else S.homes.push(h);
+  S.sel = h.id; resetForm(); render(); save();
+  toast('Saved ' + homeName(h) + '.');
+};
+$('pdfIn').onchange = async () => {
+  const file = $('pdfIn').files[0]; $('pdfIn').value = ''; if (!file) return;
+  showMsg('Reading ' + file.name + ' in your browser…');
+  try {
+    const text = await readPdf(file);
+    if (!text.trim()) throw new Error('This PDF has no readable text. It may be a scan, so type the figures instead.');
+    const f = parseReport(text);
+    if (f.hr == null && !f.pc && !f.name && !f.beds) throw new Error("Couldn't find a valuation, address or rooms. Is this a Home Report? You can type the figures instead.");
+    const keep = parseMoney($('fAsk').value);
+    fillForm({ask: keep || 0, hr: f.hr || parseMoney($('fHr').value) || 0, name: f.name || $('fName').value, url: $('fUrl').value, type: f.type || $('fType').value, beds: f.beds ?? ($('fBeds').value === '' ? null : +$('fBeds').value), pc: f.pc || $('fPc').value});
+    imported = true;
+    showMsg(`Read from the Home Report: ${[f.hr ? 'valuation ' + fm(f.hr) : 'no valuation found, please type it', f.name ? 'address' : '', f.type ? f.type.toLowerCase() : '', f.beds ? f.beds + ' bedrooms' : ''].filter(Boolean).join(', ')}. Check these against the PDF, then add the "offers over" price from the listing.`);
+    $('fAsk').focus();
+  } catch (err) { showMsg(err.message || "Couldn't read that PDF. You can type the figures instead.", true); }
+};
+
+$('gl').innerHTML = GLOSSARY.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('');
+render();
+connect();
+}
+</script>
+</body>
+</html>
